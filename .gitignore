@@ -1,0 +1,23 @@
+# Android and Gradle
+.gradle/
+build/
+*/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local machine and secrets
+local.properties
+.android-env
+.codex
+*.md
+!README.md
+
+# IDEs
+*.iml
+.idea/
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
