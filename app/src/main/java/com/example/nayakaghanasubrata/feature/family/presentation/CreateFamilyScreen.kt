@@ -5,6 +5,7 @@ import android.text.TextWatcher
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.widget.Button
 import android.widget.EditText
 import android.widget.GridLayout
 import android.widget.ImageView
@@ -23,9 +24,11 @@ fun CreateFamilyScreen(
     selectedIconId: Int,
     onFamilyNameChanged: (String) -> Unit,
     onIconSelected: (Int) -> Unit,
+    onCreateFamily: () -> Unit,
 ) {
     val onFamilyNameChangedState = rememberUpdatedState(onFamilyNameChanged)
     val onIconSelectedState = rememberUpdatedState(onIconSelected)
+    val onCreateFamilyState = rememberUpdatedState(onCreateFamily)
 
     AndroidView(
         modifier = Modifier.fillMaxSize(),
@@ -36,6 +39,9 @@ fun CreateFamilyScreen(
             val nameInput = root.findViewById<EditText>(R.id.etFamilyName)
             val selectedIconImage = root.findViewById<ImageView>(R.id.ivSelectedFamilyIcon)
             val iconGrid = root.findViewById<GridLayout>(R.id.gridFamilyIcons)
+            val createButton = root.findViewById<Button>(R.id.btnCreateFamily)
+
+            createButton.setOnClickListener { onCreateFamilyState.value() }
 
             populateIconGrid(
                 inflater = LayoutInflater.from(context),
@@ -63,6 +69,7 @@ fun CreateFamilyScreen(
                 selectedIconImage = selectedIconImage,
                 iconGrid = iconGrid,
                 selectedIconId = selectedIconId,
+                createButton = createButton,
             )
 
             root
@@ -74,6 +81,7 @@ fun CreateFamilyScreen(
                 selectedIconImage = root.findViewById(R.id.ivSelectedFamilyIcon),
                 iconGrid = root.findViewById(R.id.gridFamilyIcons),
                 selectedIconId = selectedIconId,
+                createButton = root.findViewById(R.id.btnCreateFamily),
             )
         },
     )
@@ -116,6 +124,7 @@ private fun bindCreateFamilyXml(
     selectedIconImage: ImageView,
     iconGrid: GridLayout,
     selectedIconId: Int,
+    createButton: Button,
 ) {
     val nameInput = root.findViewById<EditText>(R.id.etFamilyName)
     val previewName = root.findViewById<TextView>(R.id.tvFamilyPreviewName)
@@ -127,6 +136,8 @@ private fun bindCreateFamilyXml(
     }
 
     previewName.text = familyName.ifBlank { "Your family name preview" }
+    createButton.isEnabled = familyName.isNotBlank()
+    createButton.alpha = if (familyName.isNotBlank()) 1f else 0.65f
 
     val selectedIcon = FamilyIconCatalog.fromId(selectedIconId)
     selectedIconImage.setImageResource(selectedIcon.drawableResId)
