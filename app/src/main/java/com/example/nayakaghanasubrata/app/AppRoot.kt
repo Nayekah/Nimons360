@@ -1,11 +1,13 @@
 package com.example.nayakaghanasubrata.app
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -49,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.nayakaghanasubrata.feature.auth.presentation.AuthScreen
 import com.example.nayakaghanasubrata.feature.family.presentation.CreateFamilyScreen
+import com.example.nayakaghanasubrata.feature.family.presentation.FamilyIconCatalog
 import com.example.nayakaghanasubrata.feature.profile.presentation.ProfileScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,7 +68,10 @@ fun Nimons360NGSApp(viewModel: AppViewModel) {
         }
     }
 
-    Scaffold(snackbarHost = { SnackbarHost(hostState = snackbarHostState) }) { rootPadding ->
+    Scaffold(
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+    ) { rootPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -234,7 +240,10 @@ private fun MainAppScreen(
                 )
                 AppScreen.CREATE_FAMILY -> CreateFamilyScreen(
                     familyName = uiState.createFamilyName,
+                    iconOptions = FamilyIconCatalog.options,
+                    selectedIconId = uiState.selectedFamilyIconId,
                     onFamilyNameChanged = viewModel::onCreateFamilyNameChanged,
+                    onIconSelected = viewModel::onCreateFamilyIconSelected,
                 )
                 AppScreen.AUTH -> Unit
             }

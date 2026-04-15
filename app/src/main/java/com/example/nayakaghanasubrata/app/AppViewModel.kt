@@ -10,6 +10,7 @@ import com.example.nayakaghanasubrata.core.network.SessionExpiredException
 import com.example.nayakaghanasubrata.core.network.UserDto
 import com.example.nayakaghanasubrata.core.session.SessionManager
 import com.example.nayakaghanasubrata.feature.auth.data.AuthRepository
+import com.example.nayakaghanasubrata.feature.family.presentation.FamilyIconCatalog
 import com.example.nayakaghanasubrata.feature.profile.data.ProfileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,6 +43,7 @@ data class UiState(
     val emailInput: String = "",
     val passwordInput: String = "",
     val createFamilyName: String = "",
+    val selectedFamilyIconId: Int = FamilyIconCatalog.default.id,
     val editNameSheetVisible: Boolean = false,
     val editNameInput: String = "",
     val feedbackMessage: String? = null,
@@ -73,6 +75,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onCreateFamilyNameChanged(value: String) {
         _uiState.update { it.copy(createFamilyName = value) }
+    }
+
+    fun onCreateFamilyIconSelected(iconId: Int) {
+        _uiState.update { it.copy(selectedFamilyIconId = iconId) }
     }
 
     fun login() {
@@ -130,6 +136,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     screen = AppScreen.AUTH,
                     selectedTab = MainTab.HOME,
                     createFamilyName = "",
+                    selectedFamilyIconId = FamilyIconCatalog.default.id,
                 )
             }
         }

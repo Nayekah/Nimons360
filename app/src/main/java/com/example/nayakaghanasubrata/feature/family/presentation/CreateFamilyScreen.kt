@@ -1,44 +1,145 @@
 package com.example.nayakaghanasubrata.feature.family.presentation
 
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.EditText
+import android.widget.GridLayout
+import android.widget.ImageView
+import android.widget.TextView
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.viewinterop.AndroidView
+import com.example.nayakaghanasubrata.R
 
 @Composable
 fun CreateFamilyScreen(
     familyName: String,
+    iconOptions: List<FamilyIconOption>,
+    selectedIconId: Int,
     onFamilyNameChanged: (String) -> Unit,
+    onIconSelected: (Int) -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(16.dp),
-    ) {
-        Text(
-            text = "Create Family Form",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Bold,
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        OutlinedTextField(
-            value = familyName,
-            onValueChange = onFamilyNameChanged,
-            label = { Text("Family Name") },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = "Form this screen is prepared to satisfy Header/Navbar requirement point #2 (+ button to Create Family).",
-            style = MaterialTheme.typography.bodySmall,
+    val onFamilyNameChangedState = rememberUpdatedState(onFamilyNameChanged)
+    val onIconSelectedState = rememberUpdatedState(onIconSelected)
+
+    AndroidView(
+        modifier = Modifier.fillMaxSize(),
+        factory = { context ->
+            val root = LayoutInflater.from(context)
+                .inflate(R.layout.screen_create_family, null, false)
+
+            val nameInput = root.findViewById<EditText>(R.id.etFamilyName)
+            val selectedIconImage = root.findViewById<ImageView>(R.id.ivSelectedFamilyIcon)
+            val iconGrid = root.findViewById<GridLayout>(R.id.gridFamilyIcons)
+
+            populateIconGrid(
+                inflater = LayoutInflater.from(context),
+                iconGrid = iconGrid,
+                iconOptions = iconOptions,
+                onIconSelected = { iconId -> onIconSelectedState.value(iconId) },
+            )
+
+            nameInput.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+
+                override fun afterTextChanged(s: Editable?) {
+                    if (nameInput.getTag(R.id.tag_skip_text_watcher) == true) {
+                        return
+                    }
+                    onFamilyNameChangedState.value(s?.toString().orEmpty())
+                }
+            })
+
+            bindCreateFamilyXml(
+                root = root,
+                familyName = familyName,
+                selectedIconImage = selectedIconImage,
+                iconGrid = iconGrid,
+                selectedIconId = selectedIconId,
+            )
+
+            root
+        },
+        update = { root ->
+            bindCreateFamilyXml(
+                root = root,
+                familyName = familyName,
+                selectedIconImage = root.findViewById(R.id.ivSelectedFamilyIcon),
+                iconGrid = root.findViewById(R.id.gridFamilyIcons),
+                selectedIconId = selectedIconId,
+            )
+        },
+    )
+}
+
+private fun populateIconGrid(
+    inflater: LayoutInflater,
+    iconGrid: GridLayout,
+    iconOptions: List<FamilyIconOption>,
+    onIconSelected: (Int) -> Unit,
+) {
+    iconGrid.removeAllViews()
+    iconGrid.columnCount = if (iconGrid.resources.configuration.screenWidthDp < 360) 3 else 4
+
+    val horizontalMargin = iconGrid.dpToPx(6)
+    val bottomMargin = iconGrid.dpToPx(12)
+
+    iconOptions.forEach { iconOption ->
+        val iconItem = inflater.inflate(R.layout.item_family_icon_option, iconGrid, false)
+        val iconImage = iconItem.findViewById<ImageView>(R.id.ivFamilyIconOption)
+
+        iconItem.tag = iconOption.id
+        iconImage.setImageResource(iconOption.drawableResId)
+        iconItem.setOnClickListener { onIconSelected(iconOption.id) }
+
+        val layoutParams = GridLayout.LayoutParams().apply {
+            width = 0
+            height = ViewGroup.LayoutParams.WRAP_CONTENT
+            columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
+            setMargins(horizontalMargin, 0, horizontalMargin, bottomMargin)
+        }
+
+        iconGrid.addView(iconItem, layoutParams)
+    }
+}
+
+private fun bindCreateFamilyXml(
+    root: View,
+    familyName: String,
+    selectedIconImage: ImageView,
+    iconGrid: GridLayout,
+    selectedIconId: Int,
+) {
+    val nameInput = root.findViewById<EditText>(R.id.etFamilyName)
+    val previewName = root.findViewById<TextView>(R.id.tvFamilyPreviewName)
+    if (nameInput.text.toString() != familyName) {
+        nameInput.setTag(R.id.tag_skip_text_watcher, true)
+        nameInput.setText(familyName)
+        nameInput.setSelection(familyName.length)
+        nameInput.setTag(R.id.tag_skip_text_watcher, false)
+    }
+
+    previewName.text = familyName.ifBlank { "Your family name preview" }
+
+    val selectedIcon = FamilyIconCatalog.fromId(selectedIconId)
+    selectedIconImage.setImageResource(selectedIcon.drawableResId)
+
+    for (index in 0 until iconGrid.childCount) {
+        val child = iconGrid.getChildAt(index)
+        val childIconId = child.tag as? Int
+        val isSelected = childIconId == selectedIconId
+        child.setBackgroundResource(
+            if (isSelected) R.drawable.bg_family_icon_tile_selected else R.drawable.bg_family_icon_tile,
         )
     }
 }
+
+private fun View.dpToPx(value: Int): Int =
+    (value * resources.displayMetrics.density).toInt()
