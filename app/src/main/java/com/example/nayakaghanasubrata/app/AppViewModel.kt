@@ -4,15 +4,12 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.nayakaghanasubrata.core.network.ConnectionType
-import com.example.nayakaghanasubrata.core.network.FamilyDetailDto
 import com.example.nayakaghanasubrata.core.network.NetworkMonitor
 import com.example.nayakaghanasubrata.core.network.NetworkStatus
 import com.example.nayakaghanasubrata.core.network.SessionExpiredException
 import com.example.nayakaghanasubrata.core.network.UserDto
 import com.example.nayakaghanasubrata.core.session.SessionManager
 import com.example.nayakaghanasubrata.feature.auth.data.AuthRepository
-import com.example.nayakaghanasubrata.feature.family.data.FamilyRepository
-import com.example.nayakaghanasubrata.feature.family.presentation.FamilyIconCatalog
 import com.example.nayakaghanasubrata.feature.profile.data.ProfileRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,13 +42,10 @@ data class UiState(
     val selectedTab: MainTab = MainTab.HOME,
     val emailInput: String = "",
     val passwordInput: String = "",
-    val createFamilyName: String = "",
-    val selectedFamilyIconId: Int = FamilyIconCatalog.default.id,
-    val currentFamilyDetail: FamilyDetailDto? = null,
     val editNameSheetVisible: Boolean = false,
     val editNameInput: String = "",
     val feedbackMessage: String? = null,
-    val networkStatus: NetworkStatus = NetworkStatus(isConnected = false ,type = ConnectionType.NONE),
+    val networkStatus: NetworkStatus = NetworkStatus(isConnected = false, type = ConnectionType.NONE),
 )
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
@@ -59,7 +53,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val sessionManager = SessionManager(application.applicationContext)
     private val authRepository = AuthRepository(sessionManager)
     private val profileRepository = ProfileRepository(sessionManager)
-    private val familyRepository = FamilyRepository(sessionManager)
     private val networkMonitor = NetworkMonitor(application.applicationContext)
 
     private val _uiState = MutableStateFlow(UiState())
@@ -76,14 +69,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun onPasswordChanged(value: String) {
         _uiState.update { it.copy(passwordInput = value) }
-    }
-
-    fun onCreateFamilyNameChanged(value: String) {
-        _uiState.update { it.copy(createFamilyName = value) }
-    }
-
-    fun onCreateFamilyIconSelected(iconId: Int) {
-        _uiState.update { it.copy(selectedFamilyIconId = iconId) }
     }
 
     fun login() {
@@ -140,9 +125,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     user = null,
                     screen = AppScreen.AUTH,
                     selectedTab = MainTab.HOME,
-                    createFamilyName = "",
-                    selectedFamilyIconId = FamilyIconCatalog.default.id,
-                    currentFamilyDetail = null,
                 )
             }
         }
@@ -169,39 +151,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(screen = AppScreen.CREATE_FAMILY) }
     }
 
-    fun createFamily() {
-        val name = uiState.value.createFamilyName.trim()
-        val selectedIcon = FamilyIconCatalog.fromId(uiState.value.selectedFamilyIconId)
-
-        if (!isOnline()) {
-            setFeedback("No internet connection. Please reconnect and try again.")
-            return
-        }
-
-        if (name.isBlank()) {
-            setFeedback("Family name must not be empty")
-            return
-        }
-
-        viewModelScope.launch {
-            _uiState.update { it.copy(loading = true, feedbackMessage = null) }
-            runCatching {
-                familyRepository.createFamily(name = name, iconUrl = selectedIcon.iconUrl)
-            }.onSuccess { family ->
-                _uiState.update {
-                    it.copy(
-                        loading = false,
-                        screen = AppScreen.FAMILY_DETAIL,
-                        currentFamilyDetail = family,
-                        createFamilyName = "",
-                        selectedFamilyIconId = FamilyIconCatalog.default.id,
-                        feedbackMessage = "Family created successfully",
-                    )
-                }
-            }.onFailure { throwable ->
-                handleFailure(throwable)
-            }
-        }
+    fun openFamilyDetail() {
+        _uiState.update { it.copy(screen = AppScreen.FAMILY_DETAIL) }
     }
 
     fun backToMainFromSubScreen() {
