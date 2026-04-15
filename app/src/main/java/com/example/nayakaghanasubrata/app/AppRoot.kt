@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.AccountBox
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material3.AlertDialog
@@ -26,6 +27,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FabPosition
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -246,51 +248,59 @@ private fun MainAppScreen(
                             )
                         }
                     },
-                    floatingActionButton = {
-                        FloatingActionButton(onClick = appViewModel::openCreateFamily) {
-                            Icon(Icons.Default.Favorite, contentDescription = "Create Family")
-                        }
-                    },
                     containerColor = BottomAppBarDefaults.containerColor,
                 )
             }
         },
+        floatingActionButton = {
+            if (isMainTabScreen) {
+                FloatingActionButton(onClick = appViewModel::openCreateFamily) {
+                    Icon(Icons.Default.Add, contentDescription = "Create Family")
+                }
+            }
+        },
+        floatingActionButtonPosition = FabPosition.End,
     ) { innerPadding ->
         Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding),
-            contentAlignment = Alignment.Center,
+            modifier = Modifier.fillMaxSize(),
         ) {
-            when (uiState.screen) {
-                AppScreen.HOME -> PlaceholderScreen("Home screen")
-                AppScreen.MAP -> PlaceholderScreen("Map screen")
-                AppScreen.FAMILIES -> FamiliesScreen(
-                    selectedFilter = familyUiState.familiesFilter,
-                    allFamilies = familyUiState.allFamilies,
-                    myFamilies = familyUiState.myFamilies,
-                    onFilterSelected = familyViewModel::onFamiliesFilterSelected,
-                    onFamilySelected = familyViewModel::openFamilyDetail,
-                )
-                AppScreen.PROFILE -> ProfileScreen(
-                    name = uiState.user?.fullName.orEmpty(),
-                    email = uiState.user?.email.orEmpty(),
-                    onEditClick = appViewModel::openEditNameSheet,
-                    onSignOutClick = appViewModel::logout,
-                )
-                AppScreen.CREATE_FAMILY -> CreateFamilyScreen(
-                    familyName = familyUiState.createFamilyName,
-                    iconOptions = FamilyIconCatalog.options,
-                    selectedIconId = familyUiState.selectedFamilyIconId,
-                    onFamilyNameChanged = familyViewModel::onCreateFamilyNameChanged,
-                    onIconSelected = familyViewModel::onCreateFamilyIconSelected,
-                    onCreateFamily = familyViewModel::createFamily,
-                )
-                AppScreen.FAMILY_DETAIL -> familyUiState.currentFamilyDetail?.let { family ->
-                    FamilyDetailScreen(family = family)
-                } ?: PlaceholderScreen("Family detail unavailable")
-                AppScreen.AUTH -> Unit
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center,
+            ) {
+                when (uiState.screen) {
+                    AppScreen.HOME -> PlaceholderScreen("Home screen")
+                    AppScreen.MAP -> PlaceholderScreen("Map screen")
+                    AppScreen.FAMILIES -> FamiliesScreen(
+                        selectedFilter = familyUiState.familiesFilter,
+                        allFamilies = familyUiState.allFamilies,
+                        myFamilies = familyUiState.myFamilies,
+                        onFilterSelected = familyViewModel::onFamiliesFilterSelected,
+                        onFamilySelected = familyViewModel::openFamilyDetail,
+                    )
+                    AppScreen.PROFILE -> ProfileScreen(
+                        name = uiState.user?.fullName.orEmpty(),
+                        email = uiState.user?.email.orEmpty(),
+                        onEditClick = appViewModel::openEditNameSheet,
+                        onSignOutClick = appViewModel::logout,
+                    )
+                    AppScreen.CREATE_FAMILY -> CreateFamilyScreen(
+                        familyName = familyUiState.createFamilyName,
+                        iconOptions = FamilyIconCatalog.options,
+                        selectedIconId = familyUiState.selectedFamilyIconId,
+                        onFamilyNameChanged = familyViewModel::onCreateFamilyNameChanged,
+                        onIconSelected = familyViewModel::onCreateFamilyIconSelected,
+                        onCreateFamily = familyViewModel::createFamily,
+                    )
+                    AppScreen.FAMILY_DETAIL -> familyUiState.currentFamilyDetail?.let { family ->
+                        FamilyDetailScreen(family = family)
+                    } ?: PlaceholderScreen("Family detail unavailable")
+                    AppScreen.AUTH -> Unit
+                }
             }
+
         }
     }
 }
