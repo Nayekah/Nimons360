@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.nayakaghanasubrata.feature.auth.presentation.AuthScreen
 import com.example.nayakaghanasubrata.feature.family.presentation.CreateFamilyScreen
+import com.example.nayakaghanasubrata.feature.family.presentation.FamilyDetailScreen
 import com.example.nayakaghanasubrata.feature.family.presentation.FamilyIconCatalog
 import com.example.nayakaghanasubrata.feature.profile.presentation.ProfileScreen
 
@@ -155,6 +156,7 @@ private fun MainAppScreen(
                             AppScreen.FAMILIES -> "Families"
                             AppScreen.PROFILE -> "Profile"
                             AppScreen.CREATE_FAMILY -> "Create Family"
+                            AppScreen.FAMILY_DETAIL -> uiState.currentFamilyDetail?.name ?: "Family Detail"
                             AppScreen.AUTH -> "Auth"
                         },
                     )
@@ -244,7 +246,11 @@ private fun MainAppScreen(
                     selectedIconId = uiState.selectedFamilyIconId,
                     onFamilyNameChanged = viewModel::onCreateFamilyNameChanged,
                     onIconSelected = viewModel::onCreateFamilyIconSelected,
+                    onCreateFamily = viewModel::createFamily,
                 )
+                AppScreen.FAMILY_DETAIL -> uiState.currentFamilyDetail?.let { family ->
+                    FamilyDetailScreen(family = family)
+                } ?: PlaceholderScreen("Family detail unavailable")
                 AppScreen.AUTH -> Unit
             }
         }

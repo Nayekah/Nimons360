@@ -4,6 +4,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.Path
 
 interface ApiService {
     @POST("/api/login")
@@ -14,4 +15,10 @@ interface ApiService {
 
     @PATCH("/api/me")
     suspend fun updateMe(@Body request: UpdateMeRequest): ApiEnvelope<UserDto>
+
+    @POST("/api/families")
+    suspend fun createFamily(@Body request: CreateFamilyRequest): ApiEnvelope<FamilyDetailDto>
+
+    @GET("/api/families/{familyId}")
+    suspend fun getFamilyDetail(@Path("familyId") familyId: Int): ApiEnvelope<FamilyDetailDto>
 }

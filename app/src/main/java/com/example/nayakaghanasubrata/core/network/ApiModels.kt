@@ -19,11 +19,34 @@ data class UpdateMeRequest(
     val fullName: String,
 )
 
+data class CreateFamilyRequest(
+    val name: String,
+    val iconUrl: String,
+)
+
 data class UserDto(
     val id: Int,
     val nim: String,
     val email: String,
     val fullName: String,
+)
+
+data class FamilyMemberDto(
+    val id: Int? = null,
+    val fullName: String,
+    val email: String,
+    val joinedAt: String? = null,
+)
+
+data class FamilyDetailDto(
+    val id: Int,
+    val name: String,
+    val iconUrl: String,
+    val isMember: Boolean,
+    val familyCode: String? = null,
+    val createdAt: String,
+    val updatedAt: String,
+    val members: List<FamilyMemberDto>,
 )
 
 class SessionExpiredException : Exception("Session expired. Please login again.")
