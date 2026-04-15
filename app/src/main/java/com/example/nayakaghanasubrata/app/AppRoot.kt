@@ -51,21 +51,43 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.nayakaghanasubrata.feature.auth.presentation.AuthScreen
 import com.example.nayakaghanasubrata.feature.family.presentation.CreateFamilyScreen
+import com.example.nayakaghanasubrata.feature.family.presentation.FamiliesScreen
 import com.example.nayakaghanasubrata.feature.family.presentation.FamilyDetailScreen
+import com.example.nayakaghanasubrata.feature.family.presentation.FamilyUiState
 import com.example.nayakaghanasubrata.feature.family.presentation.FamilyIconCatalog
+import com.example.nayakaghanasubrata.feature.family.presentation.FamilyViewModel
 import com.example.nayakaghanasubrata.feature.profile.presentation.ProfileScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Nimons360NGSApp(viewModel: AppViewModel) {
-    val uiState by viewModel.uiState.collectAsState()
+fun Nimons360NGSApp(
+    appViewModel: AppViewModel,
+    familyViewModel: FamilyViewModel,
+) {
+    val uiState by appViewModel.uiState.collectAsState()
+    val familyUiState by familyViewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
     LaunchedEffect(uiState.feedbackMessage) {
         val message = uiState.feedbackMessage
         if (!message.isNullOrBlank()) {
             snackbarHostState.showSnackbar(message)
-            viewModel.consumeError()
+            appViewModel.consumeError()
+        }
+    }
+
+    LaunchedEffect(familyUiState.feedbackMessage) {
+        val message = familyUiState.feedbackMessage
+        if (!message.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(message)
+            familyViewModel.consumeFeedback()
+        }
+    }
+
+    LaunchedEffect(familyUiState.shouldNavigateToFamilyDetail) {
+        if (familyUiState.shouldNavigateToFamilyDetail) {
+            appViewModel.openFamilyDetail()
+            familyViewModel.consumeFamilyDetailNavigation()
         }
     }
 
@@ -88,18 +110,20 @@ fun Nimons360NGSApp(viewModel: AppViewModel) {
                     email = uiState.emailInput,
                     password = uiState.passwordInput,
                     feedbackMessage = uiState.feedbackMessage,
-                    onEmailChanged = viewModel::onEmailChanged,
-                    onPasswordChanged = viewModel::onPasswordChanged,
-                    onLoginClick = viewModel::login,
+                    onEmailChanged = appViewModel::onEmailChanged,
+                    onPasswordChanged = appViewModel::onPasswordChanged,
+                    onLoginClick = appViewModel::login,
                 )
             } else {
                 MainAppScreen(
                     uiState = uiState,
-                    viewModel = viewModel,
+                    familyUiState = familyUiState,
+                    appViewModel = appViewModel,
+                    familyViewModel = familyViewModel,
                 )
             }
 
-            if (uiState.loading) {
+            if (uiState.loading || familyUiState.loading) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -120,12 +144,12 @@ fun Nimons360NGSApp(viewModel: AppViewModel) {
             }
 
             if (uiState.editNameSheetVisible) {
-                ModalBottomSheet(onDismissRequest = viewModel::closeEditNameSheet) {
+                ModalBottomSheet(onDismissRequest = appViewModel::closeEditNameSheet) {
                     EditNameSheet(
                         editNameInput = uiState.editNameInput,
-                        onEditNameInputChanged = viewModel::onEditNameInputChanged,
-                        onDismiss = viewModel::closeEditNameSheet,
-                        onSave = viewModel::saveName,
+                        onEditNameInputChanged = appViewModel::onEditNameInputChanged,
+                        onDismiss = appViewModel::closeEditNameSheet,
+                        onSave = appViewModel::saveName,
                     )
                 }
             }
@@ -137,13 +161,21 @@ fun Nimons360NGSApp(viewModel: AppViewModel) {
 @Composable
 private fun MainAppScreen(
     uiState: UiState,
-    viewModel: AppViewModel,
+    familyUiState: FamilyUiState,
+    appViewModel: AppViewModel,
+    familyViewModel: FamilyViewModel,
 ) {
     val isMainTabScreen = uiState.screen in setOf(
         AppScreen.HOME,
         AppScreen.MAP,
         AppScreen.FAMILIES,
     )
+
+    LaunchedEffect(uiState.screen) {
+        if (uiState.screen == AppScreen.FAMILIES) {
+            familyViewModel.refreshFamilies()
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -156,14 +188,14 @@ private fun MainAppScreen(
                             AppScreen.FAMILIES -> "Families"
                             AppScreen.PROFILE -> "Profile"
                             AppScreen.CREATE_FAMILY -> "Create Family"
-                            AppScreen.FAMILY_DETAIL -> uiState.currentFamilyDetail?.name ?: "Family Detail"
+                            AppScreen.FAMILY_DETAIL -> familyUiState.currentFamilyDetail?.name ?: "Family Detail"
                             AppScreen.AUTH -> "Auth"
                         },
                     )
                 },
                 navigationIcon = {
                     if (!isMainTabScreen) {
-                        IconButton(onClick = viewModel::backToMainFromSubScreen) {
+                        IconButton(onClick = appViewModel::backToMainFromSubScreen) {
                             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Back")
                         }
                     }
@@ -175,7 +207,7 @@ private fun MainAppScreen(
                             style = MaterialTheme.typography.labelMedium,
                             modifier = Modifier.padding(end = 12.dp),
                         )
-                        IconButton(onClick = viewModel::openProfile) {
+                        IconButton(onClick = appViewModel::openProfile) {
                             val initial = uiState.user?.fullName?.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
                             Box(
                                 modifier = Modifier
@@ -203,7 +235,7 @@ private fun MainAppScreen(
                         AppDestinations.entries.forEach { destination ->
                             NavigationBarItem(
                                 selected = destination.tab == uiState.selectedTab,
-                                onClick = { viewModel.selectTab(destination.tab) },
+                                onClick = { appViewModel.selectTab(destination.tab) },
                                 icon = {
                                     Icon(
                                         imageVector = destination.icon,
@@ -215,7 +247,7 @@ private fun MainAppScreen(
                         }
                     },
                     floatingActionButton = {
-                        FloatingActionButton(onClick = viewModel::openCreateFamily) {
+                        FloatingActionButton(onClick = appViewModel::openCreateFamily) {
                             Icon(Icons.Default.Favorite, contentDescription = "Create Family")
                         }
                     },
@@ -233,22 +265,28 @@ private fun MainAppScreen(
             when (uiState.screen) {
                 AppScreen.HOME -> PlaceholderScreen("Home screen")
                 AppScreen.MAP -> PlaceholderScreen("Map screen")
-                AppScreen.FAMILIES -> PlaceholderScreen("Families screen")
+                AppScreen.FAMILIES -> FamiliesScreen(
+                    selectedFilter = familyUiState.familiesFilter,
+                    allFamilies = familyUiState.allFamilies,
+                    myFamilies = familyUiState.myFamilies,
+                    onFilterSelected = familyViewModel::onFamiliesFilterSelected,
+                    onFamilySelected = familyViewModel::openFamilyDetail,
+                )
                 AppScreen.PROFILE -> ProfileScreen(
                     name = uiState.user?.fullName.orEmpty(),
                     email = uiState.user?.email.orEmpty(),
-                    onEditClick = viewModel::openEditNameSheet,
-                    onSignOutClick = viewModel::logout,
+                    onEditClick = appViewModel::openEditNameSheet,
+                    onSignOutClick = appViewModel::logout,
                 )
                 AppScreen.CREATE_FAMILY -> CreateFamilyScreen(
-                    familyName = uiState.createFamilyName,
+                    familyName = familyUiState.createFamilyName,
                     iconOptions = FamilyIconCatalog.options,
-                    selectedIconId = uiState.selectedFamilyIconId,
-                    onFamilyNameChanged = viewModel::onCreateFamilyNameChanged,
-                    onIconSelected = viewModel::onCreateFamilyIconSelected,
-                    onCreateFamily = viewModel::createFamily,
+                    selectedIconId = familyUiState.selectedFamilyIconId,
+                    onFamilyNameChanged = familyViewModel::onCreateFamilyNameChanged,
+                    onIconSelected = familyViewModel::onCreateFamilyIconSelected,
+                    onCreateFamily = familyViewModel::createFamily,
                 )
-                AppScreen.FAMILY_DETAIL -> uiState.currentFamilyDetail?.let { family ->
+                AppScreen.FAMILY_DETAIL -> familyUiState.currentFamilyDetail?.let { family ->
                     FamilyDetailScreen(family = family)
                 } ?: PlaceholderScreen("Family detail unavailable")
                 AppScreen.AUTH -> Unit
