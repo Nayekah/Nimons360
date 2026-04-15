@@ -19,6 +19,12 @@ interface ApiService {
     @POST("/api/families")
     suspend fun createFamily(@Body request: CreateFamilyRequest): ApiEnvelope<FamilyDetailDto>
 
+    @GET("/api/families")
+    suspend fun getAllFamilies(): ApiEnvelope<List<FamilySummaryDto>>
+
+    @GET("/api/me/families")
+    suspend fun getMyFamilies(): ApiEnvelope<List<MyFamilyDto>>
+
     @GET("/api/families/{familyId}")
     suspend fun getFamilyDetail(@Path("familyId") familyId: Int): ApiEnvelope<FamilyDetailDto>
 }

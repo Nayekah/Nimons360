@@ -24,6 +24,12 @@ data class CreateFamilyRequest(
     val iconUrl: String,
 )
 
+data class FamilySummaryDto(
+    val id: Int,
+    val name: String,
+    val iconUrl: String,
+)
+
 data class UserDto(
     val id: Int,
     val nim: String,
@@ -44,6 +50,16 @@ data class FamilyDetailDto(
     val iconUrl: String,
     val isMember: Boolean,
     val familyCode: String? = null,
+    val createdAt: String,
+    val updatedAt: String,
+    val members: List<FamilyMemberDto>,
+)
+
+data class MyFamilyDto(
+    val id: Int,
+    val name: String,
+    val iconUrl: String,
+    val familyCode: String,
     val createdAt: String,
     val updatedAt: String,
     val members: List<FamilyMemberDto>,

@@ -3,6 +3,8 @@ package com.example.nayakaghanasubrata.feature.family.data
 import com.example.nayakaghanasubrata.core.network.ApiClientFactory
 import com.example.nayakaghanasubrata.core.network.CreateFamilyRequest
 import com.example.nayakaghanasubrata.core.network.FamilyDetailDto
+import com.example.nayakaghanasubrata.core.network.FamilySummaryDto
+import com.example.nayakaghanasubrata.core.network.MyFamilyDto
 import com.example.nayakaghanasubrata.core.network.SessionExpiredException
 import com.example.nayakaghanasubrata.core.session.SessionManager
 import retrofit2.HttpException
@@ -15,6 +17,18 @@ class FamilyRepository(sessionManager: SessionManager) {
     suspend fun createFamily(name: String, iconUrl: String): FamilyDetailDto {
         return safeAuthedCall {
             api.createFamily(CreateFamilyRequest(name = name, iconUrl = iconUrl)).data
+        }
+    }
+
+    suspend fun getAllFamilies(): List<FamilySummaryDto> {
+        return safeAuthedCall {
+            api.getAllFamilies().data
+        }
+    }
+
+    suspend fun getMyFamilies(): List<MyFamilyDto> {
+        return safeAuthedCall {
+            api.getMyFamilies().data
         }
     }
 
