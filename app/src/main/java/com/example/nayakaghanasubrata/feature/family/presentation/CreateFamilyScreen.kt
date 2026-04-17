@@ -135,7 +135,7 @@ private fun bindCreateFamilyXml(
         nameInput.setTag(R.id.tag_skip_text_watcher, false)
     }
 
-    previewName.text = familyName.ifBlank { "Your family name preview" }
+    previewName.text = familyName.ifBlank { "Your family name will show up here" }
     createButton.isEnabled = familyName.isNotBlank()
     createButton.alpha = if (familyName.isNotBlank()) 1f else 0.65f
 

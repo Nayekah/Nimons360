@@ -38,7 +38,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="16dp"
-                android:text="Create New Family"
+                android:text="Create a Family"
                 android:textColor="#1F2937"
                 android:textSize="24sp"
                 android:textStyle="bold" />
@@ -48,7 +48,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:gravity="center"
-                android:text="Choose a name and icon so your family is easier to recognize."
+                android:text="Pick a name and icon so everyone can spot it right away."
                 android:textColor="#6B7280"
                 android:textSize="14sp" />
 
@@ -56,7 +56,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="20dp"
-                android:text="Family Name"
+                android:text="Family name"
                 android:textColor="#374151"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -67,7 +67,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:background="@drawable/bg_family_name_input"
-                android:hint="Enter family name"
+                android:hint="What should this family be called?"
                 android:importantForAutofill="no"
                 android:inputType="textCapWords"
                 android:minHeight="56dp"
@@ -83,7 +83,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:text="This name will be shown to invited members."
+                android:text="Your family members will see this name."
                 android:textColor="#6B7280"
                 android:textSize="12sp" />
 
@@ -99,7 +99,7 @@
                 android:paddingTop="8dp"
                 android:paddingRight="14dp"
                 android:paddingBottom="8dp"
-                android:text="Your family name preview"
+                android:text="Your family name will show up here"
                 android:textColor="#3559B7"
                 android:textSize="13sp"
                 android:textStyle="bold" />
@@ -127,7 +127,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:lineSpacingExtra="2dp"
-                android:text="After the family is created, an auto-generated code will be shared so other members can join easily."
+                android:text="Once it's ready, you'll get a family code to share with the people you'd like to invite."
                 android:textColor="#37517E"
                 android:textSize="13sp" />
         </LinearLayout>
@@ -143,7 +143,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Choose an Icon"
+                android:text="Choose an icon"
                 android:textColor="#1F2937"
                 android:textSize="18sp"
                 android:textStyle="bold" />
@@ -152,7 +152,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Pick the icon that best matches your family group."
+                android:text="Pick one that feels right for your family."
                 android:textColor="#6B7280"
                 android:textSize="13sp" />
 
@@ -175,7 +175,7 @@
             android:background="@drawable/bg_primary_action_button"
             android:enabled="false"
             android:minHeight="54dp"
-            android:text="Create Family"
+            android:text="Create family"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:textSize="16sp"

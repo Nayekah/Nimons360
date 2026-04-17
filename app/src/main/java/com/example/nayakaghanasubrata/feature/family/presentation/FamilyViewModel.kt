@@ -24,7 +24,11 @@ data class FamilyUiState(
     val loading: Boolean = false,
     val createFamilyName: String = "",
     val selectedFamilyIconId: Int = FamilyIconCatalog.default.id,
+    val createFamilyDialogVisible: Boolean = false,
     val currentFamilyDetail: FamilyDetailDto? = null,
+    val joinDialogVisible: Boolean = false,
+    val leaveDialogVisible: Boolean = false,
+    val joinFamilyCodeInput: String = "",
     val familiesFilter: FamiliesFilter = FamiliesFilter.ALL,
     val allFamilies: List<FamilyListItemUiState> = emptyList(),
     val myFamilies: List<FamilyListItemUiState> = emptyList(),
@@ -55,11 +59,74 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(selectedFamilyIconId = iconId) }
     }
 
+    fun requestCreateFamily() {
+        val name = uiState.value.createFamilyName.trim()
+
+        if (!isOnline()) {
+            setFeedback("No internet connection. Please reconnect and try again.")
+            return
+        }
+
+        if (name.isBlank()) {
+            setFeedback("Please give your family a name.")
+            return
+        }
+
+        _uiState.update { it.copy(createFamilyDialogVisible = true) }
+    }
+
+    fun dismissCreateFamilyDialog() {
+        _uiState.update { it.copy(createFamilyDialogVisible = false) }
+    }
+
     fun onFamiliesFilterSelected(filter: FamiliesFilter) {
         _uiState.update { it.copy(familiesFilter = filter) }
     }
 
-    fun createFamily() {
+    fun openJoinDialog() {
+        if (uiState.value.currentFamilyDetail?.isMember != false) {
+            return
+        }
+        _uiState.update {
+            it.copy(
+                joinDialogVisible = true,
+                leaveDialogVisible = false,
+                joinFamilyCodeInput = "",
+            )
+        }
+    }
+
+    fun dismissJoinDialog() {
+        _uiState.update {
+            it.copy(
+                joinDialogVisible = false,
+                joinFamilyCodeInput = "",
+            )
+        }
+    }
+
+    fun openLeaveDialog() {
+        if (uiState.value.currentFamilyDetail?.isMember != true) {
+            return
+        }
+        _uiState.update {
+            it.copy(
+                leaveDialogVisible = true,
+                joinDialogVisible = false,
+            )
+        }
+    }
+
+    fun dismissLeaveDialog() {
+        _uiState.update { it.copy(leaveDialogVisible = false) }
+    }
+
+    fun onJoinFamilyCodeChanged(value: String) {
+        val sanitized = value.uppercase().filter { it.isLetterOrDigit() }.take(6)
+        _uiState.update { it.copy(joinFamilyCodeInput = sanitized) }
+    }
+
+    fun confirmCreateFamily() {
         val name = uiState.value.createFamilyName.trim()
         val selectedIcon = FamilyIconCatalog.fromId(uiState.value.selectedFamilyIconId)
 
@@ -69,12 +136,18 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         if (name.isBlank()) {
-            setFeedback("Family name must not be empty")
+            setFeedback("Please give your family a name.")
             return
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(loading = true, feedbackMessage = null) }
+            _uiState.update {
+                it.copy(
+                    loading = true,
+                    createFamilyDialogVisible = false,
+                    feedbackMessage = null,
+                )
+            }
             runCatching {
                 familyRepository.createFamily(name = name, iconUrl = selectedIcon.iconUrl)
             }.onSuccess { family ->
@@ -83,11 +156,120 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                         loading = false,
                         createFamilyName = "",
                         selectedFamilyIconId = FamilyIconCatalog.default.id,
+                        createFamilyDialogVisible = false,
                         currentFamilyDetail = family,
+                        joinDialogVisible = false,
+                        leaveDialogVisible = false,
+                        joinFamilyCodeInput = "",
                         shouldNavigateToFamilyDetail = true,
                         myFamilies = mergeFamilyIntoList(family.toMyFamilyUiState(), it.myFamilies),
                         allFamilies = mergeFamilyIntoList(family.toAllFamilyUiState(), it.allFamilies),
-                        feedbackMessage = "Family created successfully",
+                        feedbackMessage = "Family created. You're in.",
+                    )
+                }
+            }.onFailure { throwable ->
+                handleFailure(throwable)
+            }
+        }
+    }
+
+    fun joinCurrentFamily() {
+        val family = uiState.value.currentFamilyDetail
+        val code = uiState.value.joinFamilyCodeInput.trim()
+
+        if (family == null) {
+            setFeedback("Couldn't load this family right now.")
+            return
+        }
+
+        if (family.isMember) {
+            dismissJoinDialog()
+            return
+        }
+
+        if (!isOnline()) {
+            setFeedback("No internet connection. Please reconnect and try again.")
+            return
+        }
+
+        if (code.length != 6) {
+            setFeedback("Please enter the 6-character family code.")
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(loading = true, feedbackMessage = null) }
+            runCatching {
+                val joined = familyRepository.joinFamily(
+                    familyId = family.id,
+                    familyCode = code,
+                )
+                if (!joined) {
+                    error("Join family failed")
+                }
+                familyRepository.getFamilyDetail(family.id)
+            }.onSuccess { refreshedFamily ->
+                _uiState.update {
+                    it.copy(
+                        loading = false,
+                        currentFamilyDetail = refreshedFamily,
+                        joinDialogVisible = false,
+                        leaveDialogVisible = false,
+                        joinFamilyCodeInput = "",
+                        myFamilies = mergeFamilyIntoList(refreshedFamily.toMyFamilyUiState(), it.myFamilies),
+                        allFamilies = mergeFamilyIntoList(refreshedFamily.toAllFamilyUiState(), it.allFamilies),
+                        feedbackMessage = "You're now part of this family.",
+                    )
+                }
+            }.onFailure { throwable ->
+                handleFailure(throwable)
+            }
+        }
+    }
+
+    fun leaveCurrentFamily() {
+        val family = uiState.value.currentFamilyDetail
+
+        if (family == null) {
+            setFeedback("Couldn't load this family right now.")
+            return
+        }
+
+        if (!family.isMember) {
+            dismissLeaveDialog()
+            return
+        }
+
+        if (!isOnline()) {
+            setFeedback("No internet connection. Please reconnect and try again.")
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    loading = true,
+                    leaveDialogVisible = false,
+                    feedbackMessage = null,
+                )
+            }
+            runCatching {
+                val left = familyRepository.leaveFamily(family.id)
+                if (!left) {
+                    error("Leave family failed")
+                }
+                familyRepository.getFamilyDetail(family.id)
+            }.onSuccess { refreshedFamily ->
+                _uiState.update {
+                    it.copy(
+                        loading = false,
+                        currentFamilyDetail = refreshedFamily,
+                        joinDialogVisible = false,
+                        leaveDialogVisible = false,
+                        joinFamilyCodeInput = "",
+                        myFamilies = removeFamilyFromList(family.id, it.myFamilies),
+                        allFamilies = mergeFamilyIntoList(refreshedFamily.toAllFamilyUiState(), it.allFamilies),
+                        feedbackMessage = "You left the family.",
                     )
                 }
             }.onFailure { throwable ->
@@ -139,6 +321,9 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                     it.copy(
                         loading = false,
                         currentFamilyDetail = family,
+                        joinDialogVisible = false,
+                        leaveDialogVisible = false,
+                        joinFamilyCodeInput = "",
                         shouldNavigateToFamilyDetail = true,
                     )
                 }
@@ -180,6 +365,8 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update {
                     it.copy(
                         loading = false,
+                        joinDialogVisible = false,
+                        leaveDialogVisible = false,
                         feedbackMessage = "Session expired. Please login again.",
                     )
                 }
@@ -209,13 +396,20 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         return listOf(newFamily) + currentFamilies.filterNot { it.id == newFamily.id }
     }
 
+    private fun removeFamilyFromList(
+        familyId: Int,
+        currentFamilies: List<FamilyListItemUiState>,
+    ): List<FamilyListItemUiState> {
+        return currentFamilies.filterNot { it.id == familyId }
+    }
+
     private fun FamilySummaryDto.toUiState(): FamilyListItemUiState {
         return FamilyListItemUiState(
             id = id,
             name = name,
             iconUrl = iconUrl,
-            subtitle = "Available family",
-            badgeText = "All",
+            subtitle = "Open for new members",
+            badgeText = "Explore",
         )
     }
 
@@ -235,7 +429,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
             name = name,
             iconUrl = iconUrl,
             subtitle = members.toMembersSubtitle(),
-            badgeText = familyCode?.let { "Code $it" } ?: "Joined",
+            badgeText = familyCode?.let { "Code $it" } ?: "You're in",
         )
     }
 
@@ -244,8 +438,8 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
             id = id,
             name = name,
             iconUrl = iconUrl,
-            subtitle = if (members.isEmpty()) "Available family" else members.toMembersSubtitle(),
-            badgeText = "All",
+            subtitle = if (members.isEmpty()) "Open for new members" else members.toMembersSubtitle(),
+            badgeText = "Explore",
         )
     }
 

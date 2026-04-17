@@ -81,14 +81,14 @@ private fun bindFamiliesXml(
     )
 
     summaryText.text = when (selectedFilter) {
-        FamiliesFilter.ALL -> "Browse all families available on the server."
-        FamiliesFilter.MY -> "See families that you have already joined."
+        FamiliesFilter.ALL -> "Find a family you'd like to be part of."
+        FamiliesFilter.MY -> "The families you're already part of."
     }
 
     emptyText.visibility = if (families.isEmpty()) View.VISIBLE else View.GONE
     emptyText.text = when (selectedFilter) {
-        FamiliesFilter.ALL -> "No families available right now."
-        FamiliesFilter.MY -> "You have not joined any family yet."
+        FamiliesFilter.ALL -> "No families to explore just yet."
+        FamiliesFilter.MY -> "You haven't joined any families yet."
     }
 
     listContainer.removeAllViews()
