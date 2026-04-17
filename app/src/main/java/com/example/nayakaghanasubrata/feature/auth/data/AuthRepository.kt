@@ -1,0 +1,21 @@
+package com.example.nayakaghanasubrata.feature.auth.data
+
+import com.example.nayakaghanasubrata.core.network.ApiClientFactory
+import com.example.nayakaghanasubrata.core.network.LoginRequest
+import com.example.nayakaghanasubrata.core.network.UserDto
+import com.example.nayakaghanasubrata.core.session.SessionManager
+
+class AuthRepository(private val sessionManager: SessionManager) {
+
+    private val api = ApiClientFactory.createApiService(sessionManager)
+
+    suspend fun login(email: String, password: String): UserDto {
+        val response = api.login(LoginRequest(email = email, password = password))
+        sessionManager.saveToken(response.data.token)
+        return response.data.user
+    }
+
+    suspend fun logout() {
+        sessionManager.clearSession()
+    }
+}

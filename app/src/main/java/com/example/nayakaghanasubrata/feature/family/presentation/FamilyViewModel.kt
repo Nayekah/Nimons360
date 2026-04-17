@@ -1,0 +1,554 @@
+package com.example.nayakaghanasubrata.feature.family.presentation
+
+import android.app.Application
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.nayakaghanasubrata.core.network.ConnectionType
+import com.example.nayakaghanasubrata.core.network.FamilyDetailDto
+import com.example.nayakaghanasubrata.core.network.FamilyMemberDto
+import com.example.nayakaghanasubrata.core.network.FamilySummaryDto
+import com.example.nayakaghanasubrata.core.network.MyFamilyDto
+import com.example.nayakaghanasubrata.core.network.NetworkMonitor
+import com.example.nayakaghanasubrata.core.network.NetworkStatus
+import com.example.nayakaghanasubrata.core.network.SessionExpiredException
+import com.example.nayakaghanasubrata.core.session.SessionManager
+import com.example.nayakaghanasubrata.feature.family.data.FamilyRepository
+import com.example.nayakaghanasubrata.feature.family.data.local.PinnedFamilyRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class FamilyUiState(
+    val loading: Boolean = false,
+    val createFamilyName: String = "",
+    val selectedFamilyIconId: Int = FamilyIconCatalog.default.id,
+    val createFamilyDialogVisible: Boolean = false,
+    val currentFamilyDetail: FamilyDetailDto? = null,
+    val joinDialogVisible: Boolean = false,
+    val leaveDialogVisible: Boolean = false,
+    val joinFamilyCodeInput: String = "",
+    val familiesFilter: FamiliesFilter = FamiliesFilter.ALL,
+    val familySearchQuery: String = "",
+    val appliedFamilySearchQuery: String = "",
+    val allFamilies: List<FamilyListItemUiState> = emptyList(),
+    val myFamilies: List<FamilyListItemUiState> = emptyList(),
+    val visibleAllFamilies: List<FamilyListItemUiState> = emptyList(),
+    val visibleMyFamilies: List<FamilyListItemUiState> = emptyList(),
+    val pinnedFamilyIds: Set<Int> = emptySet(),
+    val feedbackMessage: String? = null,
+    val shouldNavigateToFamilyDetail: Boolean = false,
+    val networkStatus: NetworkStatus = NetworkStatus(isConnected = false, type = ConnectionType.NONE),
+)
+
+class FamilyViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val sessionManager = SessionManager(application.applicationContext)
+    private val familyRepository = FamilyRepository(sessionManager)
+    private val pinnedFamilyRepository = PinnedFamilyRepository(application.applicationContext)
+    private val networkMonitor = NetworkMonitor(application.applicationContext)
+
+    private val _uiState = MutableStateFlow(FamilyUiState())
+    val uiState: StateFlow<FamilyUiState> = _uiState.asStateFlow()
+
+    private var searchDebounceJob: Job? = null
+
+    init {
+        observeSession()
+        observeNetwork()
+        loadPinnedFamilies()
+    }
+
+    fun onCreateFamilyNameChanged(value: String) {
+        _uiState.update { it.copy(createFamilyName = value) }
+    }
+
+    fun onCreateFamilyIconSelected(iconId: Int) {
+        _uiState.update { it.copy(selectedFamilyIconId = iconId) }
+    }
+
+    fun requestCreateFamily() {
+        val name = uiState.value.createFamilyName.trim()
+
+        if (!isOnline()) {
+            setFeedback("No internet connection. Please reconnect and try again.")
+            return
+        }
+
+        if (name.isBlank()) {
+            setFeedback("Please give your family a name.")
+            return
+        }
+
+        _uiState.update { it.copy(createFamilyDialogVisible = true) }
+    }
+
+    fun dismissCreateFamilyDialog() {
+        _uiState.update { it.copy(createFamilyDialogVisible = false) }
+    }
+
+    fun onFamiliesFilterSelected(filter: FamiliesFilter) {
+        _uiState.update { it.copy(familiesFilter = filter) }
+    }
+
+    fun onFamilySearchQueryChanged(value: String) {
+        _uiState.update { it.copy(familySearchQuery = value) }
+
+        searchDebounceJob?.cancel()
+        searchDebounceJob = viewModelScope.launch {
+            delay(300)
+            _uiState.update { state ->
+                state.withVisibleFamilies(appliedFamilySearchQuery = value)
+            }
+        }
+    }
+
+    fun toggleFamilyPin(familyId: Int) {
+        val previousPinnedIds = uiState.value.pinnedFamilyIds
+        val updatedPinnedIds = if (familyId in previousPinnedIds) {
+            previousPinnedIds - familyId
+        } else {
+            previousPinnedIds + familyId
+        }
+
+        _uiState.update { state ->
+            state.withVisibleFamilies(pinnedFamilyIds = updatedPinnedIds)
+        }
+
+        viewModelScope.launch {
+            runCatching {
+                pinnedFamilyRepository.setPinned(familyId = familyId, pinned = familyId in updatedPinnedIds)
+            }.onFailure {
+                _uiState.update { state ->
+                    state.withVisibleFamilies(pinnedFamilyIds = previousPinnedIds).copy(
+                        feedbackMessage = "Couldn't update that pin right now.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun openJoinDialog() {
+        if (uiState.value.currentFamilyDetail?.isMember != false) {
+            return
+        }
+        _uiState.update {
+            it.copy(
+                joinDialogVisible = true,
+                leaveDialogVisible = false,
+                joinFamilyCodeInput = "",
+            )
+        }
+    }
+
+    fun dismissJoinDialog() {
+        _uiState.update {
+            it.copy(
+                joinDialogVisible = false,
+                joinFamilyCodeInput = "",
+            )
+        }
+    }
+
+    fun openLeaveDialog() {
+        if (uiState.value.currentFamilyDetail?.isMember != true) {
+            return
+        }
+        _uiState.update {
+            it.copy(
+                leaveDialogVisible = true,
+                joinDialogVisible = false,
+            )
+        }
+    }
+
+    fun dismissLeaveDialog() {
+        _uiState.update { it.copy(leaveDialogVisible = false) }
+    }
+
+    fun onJoinFamilyCodeChanged(value: String) {
+        val sanitized = value.uppercase().filter { it.isLetterOrDigit() }.take(6)
+        _uiState.update { it.copy(joinFamilyCodeInput = sanitized) }
+    }
+
+    fun confirmCreateFamily() {
+        val name = uiState.value.createFamilyName.trim()
+        val selectedIcon = FamilyIconCatalog.fromId(uiState.value.selectedFamilyIconId)
+
+        if (!isOnline()) {
+            setFeedback("No internet connection. Please reconnect and try again.")
+            return
+        }
+
+        if (name.isBlank()) {
+            setFeedback("Please give your family a name.")
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    loading = true,
+                    createFamilyDialogVisible = false,
+                    feedbackMessage = null,
+                )
+            }
+            runCatching {
+                familyRepository.createFamily(name = name, iconUrl = selectedIcon.iconUrl)
+            }.onSuccess { family ->
+                _uiState.update { state ->
+                    state.copy(
+                        loading = false,
+                        createFamilyName = "",
+                        selectedFamilyIconId = FamilyIconCatalog.default.id,
+                        createFamilyDialogVisible = false,
+                        currentFamilyDetail = family,
+                        joinDialogVisible = false,
+                        leaveDialogVisible = false,
+                        joinFamilyCodeInput = "",
+                        shouldNavigateToFamilyDetail = true,
+                        feedbackMessage = "Family created. You're in.",
+                    ).withVisibleFamilies(
+                        allFamilies = mergeFamilyIntoList(family.toAllFamilyUiState(), state.allFamilies),
+                        myFamilies = mergeFamilyIntoList(family.toMyFamilyUiState(), state.myFamilies),
+                    )
+                }
+            }.onFailure { throwable ->
+                handleFailure(throwable)
+            }
+        }
+    }
+
+    fun joinCurrentFamily() {
+        val family = uiState.value.currentFamilyDetail
+        val code = uiState.value.joinFamilyCodeInput.trim()
+
+        if (family == null) {
+            setFeedback("Couldn't load this family right now.")
+            return
+        }
+
+        if (family.isMember) {
+            dismissJoinDialog()
+            return
+        }
+
+        if (!isOnline()) {
+            setFeedback("No internet connection. Please reconnect and try again.")
+            return
+        }
+
+        if (code.length != 6) {
+            setFeedback("Please enter the 6-character family code.")
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(loading = true, feedbackMessage = null) }
+            runCatching {
+                val joined = familyRepository.joinFamily(
+                    familyId = family.id,
+                    familyCode = code,
+                )
+                if (!joined) {
+                    error("Join family failed")
+                }
+                familyRepository.getFamilyDetail(family.id)
+            }.onSuccess { refreshedFamily ->
+                _uiState.update { state ->
+                    state.copy(
+                        loading = false,
+                        currentFamilyDetail = refreshedFamily,
+                        joinDialogVisible = false,
+                        leaveDialogVisible = false,
+                        joinFamilyCodeInput = "",
+                        feedbackMessage = "You're now part of this family.",
+                    ).withVisibleFamilies(
+                        allFamilies = mergeFamilyIntoList(refreshedFamily.toAllFamilyUiState(), state.allFamilies),
+                        myFamilies = mergeFamilyIntoList(refreshedFamily.toMyFamilyUiState(), state.myFamilies),
+                    )
+                }
+            }.onFailure { throwable ->
+                handleFailure(throwable)
+            }
+        }
+    }
+
+    fun leaveCurrentFamily() {
+        val family = uiState.value.currentFamilyDetail
+
+        if (family == null) {
+            setFeedback("Couldn't load this family right now.")
+            return
+        }
+
+        if (!family.isMember) {
+            dismissLeaveDialog()
+            return
+        }
+
+        if (!isOnline()) {
+            setFeedback("No internet connection. Please reconnect and try again.")
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    loading = true,
+                    leaveDialogVisible = false,
+                    feedbackMessage = null,
+                )
+            }
+            runCatching {
+                val left = familyRepository.leaveFamily(family.id)
+                if (!left) {
+                    error("Leave family failed")
+                }
+                familyRepository.getFamilyDetail(family.id)
+            }.onSuccess { refreshedFamily ->
+                _uiState.update { state ->
+                    state.copy(
+                        loading = false,
+                        currentFamilyDetail = refreshedFamily,
+                        joinDialogVisible = false,
+                        leaveDialogVisible = false,
+                        joinFamilyCodeInput = "",
+                        feedbackMessage = "You left the family.",
+                    ).withVisibleFamilies(
+                        allFamilies = mergeFamilyIntoList(refreshedFamily.toAllFamilyUiState(), state.allFamilies),
+                        myFamilies = removeFamilyFromList(family.id, state.myFamilies),
+                    )
+                }
+            }.onFailure { throwable ->
+                handleFailure(throwable)
+            }
+        }
+    }
+
+    fun refreshFamilies() {
+        if (!isOnline()) {
+            if (uiState.value.allFamilies.isEmpty() && uiState.value.myFamilies.isEmpty()) {
+                setFeedback("No internet connection. Please reconnect and try again.")
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(loading = true, feedbackMessage = null) }
+            runCatching {
+                val allFamilies = familyRepository.getAllFamilies().map { family -> family.toAllFamilyUiState() }
+                val myFamilies = familyRepository.getMyFamilies().map { family -> family.toMyFamilyUiState() }
+                allFamilies to myFamilies
+            }.onSuccess { (allFamilies, myFamilies) ->
+                _uiState.update { state ->
+                    state.copy(
+                        loading = false,
+                    ).withVisibleFamilies(
+                        allFamilies = allFamilies,
+                        myFamilies = myFamilies,
+                    )
+                }
+            }.onFailure { throwable ->
+                handleFailure(throwable)
+            }
+        }
+    }
+
+    fun openFamilyDetail(familyId: Int) {
+        if (!isOnline()) {
+            setFeedback("No internet connection. Please reconnect and try again.")
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(loading = true, feedbackMessage = null) }
+            runCatching {
+                familyRepository.getFamilyDetail(familyId)
+            }.onSuccess { family ->
+                _uiState.update {
+                    it.copy(
+                        loading = false,
+                        currentFamilyDetail = family,
+                        joinDialogVisible = false,
+                        leaveDialogVisible = false,
+                        joinFamilyCodeInput = "",
+                        shouldNavigateToFamilyDetail = true,
+                    )
+                }
+            }.onFailure { throwable ->
+                handleFailure(throwable)
+            }
+        }
+    }
+
+    fun consumeFeedback() {
+        _uiState.update { it.copy(feedbackMessage = null) }
+    }
+
+    fun consumeFamilyDetailNavigation() {
+        _uiState.update { it.copy(shouldNavigateToFamilyDetail = false) }
+    }
+
+    private fun loadPinnedFamilies() {
+        viewModelScope.launch {
+            runCatching {
+                pinnedFamilyRepository.getPinnedFamilyIds()
+            }.onSuccess { pinnedIds ->
+                _uiState.update { state ->
+                    state.withVisibleFamilies(pinnedFamilyIds = pinnedIds)
+                }
+            }
+        }
+    }
+
+    private fun observeSession() {
+        viewModelScope.launch {
+            sessionManager.tokenFlow.collectLatest { token ->
+                if (token.isNullOrBlank()) {
+                    val currentState = _uiState.value
+                    _uiState.value = FamilyUiState(
+                        networkStatus = currentState.networkStatus,
+                        pinnedFamilyIds = currentState.pinnedFamilyIds,
+                    ).withVisibleFamilies(pinnedFamilyIds = currentState.pinnedFamilyIds)
+                }
+            }
+        }
+    }
+
+    private fun observeNetwork() {
+        viewModelScope.launch {
+            networkMonitor.status.collectLatest { status ->
+                _uiState.update { it.copy(networkStatus = status) }
+            }
+        }
+    }
+
+    private fun handleFailure(throwable: Throwable) {
+        when (throwable) {
+            is SessionExpiredException -> {
+                _uiState.update {
+                    it.copy(
+                        loading = false,
+                        createFamilyDialogVisible = false,
+                        joinDialogVisible = false,
+                        leaveDialogVisible = false,
+                        feedbackMessage = "Session expired. Please login again.",
+                    )
+                }
+            }
+
+            else -> {
+                _uiState.update {
+                    it.copy(
+                        loading = false,
+                        feedbackMessage = throwable.message ?: "Request failed",
+                    )
+                }
+            }
+        }
+    }
+
+    private fun setFeedback(message: String) {
+        _uiState.update { it.copy(feedbackMessage = message) }
+    }
+
+    private fun isOnline(): Boolean = uiState.value.networkStatus.isConnected
+
+    private fun mergeFamilyIntoList(
+        newFamily: FamilyListItemUiState,
+        currentFamilies: List<FamilyListItemUiState>,
+    ): List<FamilyListItemUiState> {
+        return listOf(newFamily.copy(isPinned = false)) + currentFamilies.filterNot { it.id == newFamily.id }
+    }
+
+    private fun removeFamilyFromList(
+        familyId: Int,
+        currentFamilies: List<FamilyListItemUiState>,
+    ): List<FamilyListItemUiState> {
+        return currentFamilies.filterNot { it.id == familyId }
+    }
+
+    private fun FamilyUiState.withVisibleFamilies(
+        allFamilies: List<FamilyListItemUiState> = this.allFamilies,
+        myFamilies: List<FamilyListItemUiState> = this.myFamilies,
+        pinnedFamilyIds: Set<Int> = this.pinnedFamilyIds,
+        appliedFamilySearchQuery: String = this.appliedFamilySearchQuery,
+    ): FamilyUiState {
+        return copy(
+            allFamilies = allFamilies.map { it.copy(isPinned = false) },
+            myFamilies = myFamilies.map { it.copy(isPinned = false) },
+            visibleAllFamilies = allFamilies.prepareForDisplay(pinnedFamilyIds, appliedFamilySearchQuery),
+            visibleMyFamilies = myFamilies.prepareForDisplay(pinnedFamilyIds, appliedFamilySearchQuery),
+            pinnedFamilyIds = pinnedFamilyIds,
+            appliedFamilySearchQuery = appliedFamilySearchQuery,
+        )
+    }
+
+    private fun List<FamilyListItemUiState>.prepareForDisplay(
+        pinnedFamilyIds: Set<Int>,
+        query: String,
+    ): List<FamilyListItemUiState> {
+        val trimmedQuery = query.trim()
+        val prepared = map { family -> family.copy(isPinned = family.id in pinnedFamilyIds) }
+            .filter { family ->
+                trimmedQuery.isBlank() || family.name.contains(trimmedQuery, ignoreCase = true)
+            }
+
+        val (pinned, unpinned) = prepared.partition { it.isPinned }
+        return pinned + unpinned
+    }
+
+    private fun FamilySummaryDto.toAllFamilyUiState(): FamilyListItemUiState {
+        return FamilyListItemUiState(
+            id = id,
+            name = name,
+            iconUrl = iconUrl,
+            subtitle = "Open for new members",
+        )
+    }
+
+    private fun MyFamilyDto.toMyFamilyUiState(): FamilyListItemUiState {
+        return FamilyListItemUiState(
+            id = id,
+            name = name,
+            iconUrl = iconUrl,
+            subtitle = members.toMembersSubtitle(),
+        )
+    }
+
+    private fun FamilyDetailDto.toMyFamilyUiState(): FamilyListItemUiState {
+        return FamilyListItemUiState(
+            id = id,
+            name = name,
+            iconUrl = iconUrl,
+            subtitle = members.toMembersSubtitle(),
+        )
+    }
+
+    private fun FamilyDetailDto.toAllFamilyUiState(): FamilyListItemUiState {
+        return FamilyListItemUiState(
+            id = id,
+            name = name,
+            iconUrl = iconUrl,
+            subtitle = if (members.isEmpty()) "Open for new members" else members.toMembersSubtitle(),
+        )
+    }
+
+    private fun List<FamilyMemberDto>.toMembersSubtitle(): String {
+        val previewNames = map { it.fullName }.take(3).joinToString(", ")
+
+        return buildString {
+            append("${this@toMembersSubtitle.size} member")
+            if (this@toMembersSubtitle.size != 1) append("s")
+            if (previewNames.isNotBlank()) {
+                append(" • ")
+                append(previewNames)
+            }
+        }
+    }
+}

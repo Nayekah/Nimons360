@@ -1,4 +1,4 @@
-package com.example.nayakaghanasubrata.ui.theme
+package com.example.nayakaghanasubrata.core.ui.theme
 
 import android.app.Activity
 import android.os.Build

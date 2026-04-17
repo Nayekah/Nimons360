@@ -1,0 +1,36 @@
+package com.example.nayakaghanasubrata.core.network
+
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.PATCH
+import retrofit2.http.POST
+import retrofit2.http.Path
+
+interface ApiService {
+    @POST("/api/login")
+    suspend fun login(@Body request: LoginRequest): ApiEnvelope<LoginData>
+
+    @GET("/api/me")
+    suspend fun getMe(): ApiEnvelope<UserDto>
+
+    @PATCH("/api/me")
+    suspend fun updateMe(@Body request: UpdateMeRequest): ApiEnvelope<UserDto>
+
+    @POST("/api/families")
+    suspend fun createFamily(@Body request: CreateFamilyRequest): ApiEnvelope<FamilyDetailDto>
+
+    @GET("/api/families")
+    suspend fun getAllFamilies(): ApiEnvelope<List<FamilySummaryDto>>
+
+    @GET("/api/me/families")
+    suspend fun getMyFamilies(): ApiEnvelope<List<MyFamilyDto>>
+
+    @POST("/api/families/join")
+    suspend fun joinFamily(@Body request: JoinFamilyRequest): ApiEnvelope<JoinFamilyResultDto>
+
+    @POST("/api/families/leave")
+    suspend fun leaveFamily(@Body request: LeaveFamilyRequest): ApiEnvelope<LeaveFamilyResultDto>
+
+    @GET("/api/families/{familyId}")
+    suspend fun getFamilyDetail(@Path("familyId") familyId: Int): ApiEnvelope<FamilyDetailDto>
+}
