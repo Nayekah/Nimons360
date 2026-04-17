@@ -42,6 +42,7 @@ data class UiState(
     val selectedTab: MainTab = MainTab.HOME,
     val emailInput: String = "",
     val passwordInput: String = "",
+    val signOutDialogVisible: Boolean = false,
     val editNameSheetVisible: Boolean = false,
     val editNameInput: String = "",
     val feedbackMessage: String? = null,
@@ -117,7 +118,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun logout() {
+    fun requestSignOut() {
+        _uiState.update { it.copy(signOutDialogVisible = true) }
+    }
+
+    fun dismissSignOutDialog() {
+        _uiState.update { it.copy(signOutDialogVisible = false) }
+    }
+
+    fun confirmSignOut() {
         viewModelScope.launch {
             authRepository.logout()
             _uiState.update {
@@ -125,6 +134,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     user = null,
                     screen = AppScreen.AUTH,
                     selectedTab = MainTab.HOME,
+                    signOutDialogVisible = false,
                 )
             }
         }
@@ -223,6 +233,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                             tokenChecked = true,
                             user = null,
                             screen = AppScreen.AUTH,
+                            signOutDialogVisible = false,
                         )
                     }
                 } else {
@@ -279,6 +290,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         loading = false,
                         user = null,
                         screen = AppScreen.AUTH,
+                        signOutDialogVisible = false,
                         feedbackMessage = "Session expired. Please login again.",
                     )
                 }

@@ -51,6 +51,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.nayakaghanasubrata.core.ui.AppConfirmationDialog
 import com.example.nayakaghanasubrata.feature.auth.presentation.AuthScreen
 import com.example.nayakaghanasubrata.feature.family.presentation.CreateFamilyScreen
 import com.example.nayakaghanasubrata.feature.family.presentation.FamiliesScreen
@@ -142,6 +143,27 @@ fun Nimons360NGSApp(
                     title = { Text("No Internet") },
                     text = { Text("Your device is currently offline. Reconnect to use API features.") },
                     confirmButton = {},
+                )
+            }
+
+            if (familyUiState.createFamilyDialogVisible) {
+                AppConfirmationDialog(
+                    title = "Create this family?",
+                    message = "You'll become the first member, and we'll generate a code you can share with others.",
+                    confirmLabel = "Create family",
+                    onConfirm = familyViewModel::confirmCreateFamily,
+                    onDismiss = familyViewModel::dismissCreateFamilyDialog,
+                )
+            }
+
+            if (uiState.signOutDialogVisible) {
+                AppConfirmationDialog(
+                    title = "Sign out now?",
+                    message = "You'll need to sign in again to get back to your families.",
+                    confirmLabel = "Sign out",
+                    onConfirm = appViewModel::confirmSignOut,
+                    onDismiss = appViewModel::dismissSignOutDialog,
+                    isDestructive = true,
                 )
             }
 
@@ -284,7 +306,7 @@ private fun MainAppScreen(
                         name = uiState.user?.fullName.orEmpty(),
                         email = uiState.user?.email.orEmpty(),
                         onEditClick = appViewModel::openEditNameSheet,
-                        onSignOutClick = appViewModel::logout,
+                        onSignOutClick = appViewModel::requestSignOut,
                     )
                     AppScreen.CREATE_FAMILY -> CreateFamilyScreen(
                         familyName = familyUiState.createFamilyName,
@@ -292,11 +314,23 @@ private fun MainAppScreen(
                         selectedIconId = familyUiState.selectedFamilyIconId,
                         onFamilyNameChanged = familyViewModel::onCreateFamilyNameChanged,
                         onIconSelected = familyViewModel::onCreateFamilyIconSelected,
-                        onCreateFamily = familyViewModel::createFamily,
+                        onCreateFamily = familyViewModel::requestCreateFamily,
                     )
-                    AppScreen.FAMILY_DETAIL -> familyUiState.currentFamilyDetail?.let { family ->
-                        FamilyDetailScreen(family = family)
-                    } ?: PlaceholderScreen("Family detail unavailable")
+                AppScreen.FAMILY_DETAIL -> familyUiState.currentFamilyDetail?.let { family ->
+                    FamilyDetailScreen(
+                        family = family,
+                        joinDialogVisible = familyUiState.joinDialogVisible,
+                        leaveDialogVisible = familyUiState.leaveDialogVisible,
+                        joinFamilyCodeInput = familyUiState.joinFamilyCodeInput,
+                        onJoinFamilyCodeChanged = familyViewModel::onJoinFamilyCodeChanged,
+                        onOpenJoinDialog = familyViewModel::openJoinDialog,
+                        onDismissJoinDialog = familyViewModel::dismissJoinDialog,
+                        onJoinFamily = familyViewModel::joinCurrentFamily,
+                        onOpenLeaveDialog = familyViewModel::openLeaveDialog,
+                        onDismissLeaveDialog = familyViewModel::dismissLeaveDialog,
+                        onLeaveFamily = familyViewModel::leaveCurrentFamily,
+                    )
+                } ?: PlaceholderScreen("Family detail unavailable")
                     AppScreen.AUTH -> Unit
                 }
             }

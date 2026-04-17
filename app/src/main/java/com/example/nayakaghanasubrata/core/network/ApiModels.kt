@@ -24,6 +24,15 @@ data class CreateFamilyRequest(
     val iconUrl: String,
 )
 
+data class JoinFamilyRequest(
+    val familyId: Int,
+    val familyCode: String,
+)
+
+data class LeaveFamilyRequest(
+    val familyId: Int,
+)
+
 data class FamilySummaryDto(
     val id: Int,
     val name: String,
@@ -63,6 +72,14 @@ data class MyFamilyDto(
     val createdAt: String,
     val updatedAt: String,
     val members: List<FamilyMemberDto>,
+)
+
+data class JoinFamilyResultDto(
+    val joined: Boolean,
+)
+
+data class LeaveFamilyResultDto(
+    val left: Boolean,
 )
 
 class SessionExpiredException : Exception("Session expired. Please login again.")
