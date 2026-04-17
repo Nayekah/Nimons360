@@ -41,6 +41,7 @@ data class FamilyUiState(
     val visibleAllFamilies: List<FamilyListItemUiState> = emptyList(),
     val visibleMyFamilies: List<FamilyListItemUiState> = emptyList(),
     val pinnedFamilyIds: Set<Int> = emptySet(),
+    val familiesLoadedOnce: Boolean = false,
     val feedbackMessage: String? = null,
     val shouldNavigateToFamilyDetail: Boolean = false,
     val networkStatus: NetworkStatus = NetworkStatus(isConnected = false, type = ConnectionType.NONE),
@@ -57,6 +58,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
     val uiState: StateFlow<FamilyUiState> = _uiState.asStateFlow()
 
     private var searchDebounceJob: Job? = null
+    private var lastFamiliesRefreshAtMillis: Long = 0L
 
     init {
         observeSession()
@@ -331,7 +333,19 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun refreshFamilies() {
+    fun ensureFamiliesLoaded() {
+        val state = uiState.value
+        val hasCachedFamilies = state.allFamilies.isNotEmpty() || state.myFamilies.isNotEmpty()
+        val cacheStillFresh = System.currentTimeMillis() - lastFamiliesRefreshAtMillis < 60_000L
+
+        if (hasCachedFamilies && cacheStillFresh) {
+            return
+        }
+
+        refreshFamilies(showLoading = !hasCachedFamilies)
+    }
+
+    fun refreshFamilies(showLoading: Boolean = true) {
         if (!isOnline()) {
             if (uiState.value.allFamilies.isEmpty() && uiState.value.myFamilies.isEmpty()) {
                 setFeedback("No internet connection. Please reconnect and try again.")
@@ -340,15 +354,19 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         viewModelScope.launch {
-            _uiState.update { it.copy(loading = true, feedbackMessage = null) }
+            if (showLoading) {
+                _uiState.update { it.copy(loading = true, feedbackMessage = null) }
+            }
             runCatching {
                 val allFamilies = familyRepository.getAllFamilies().map { family -> family.toAllFamilyUiState() }
                 val myFamilies = familyRepository.getMyFamilies().map { family -> family.toMyFamilyUiState() }
                 allFamilies to myFamilies
             }.onSuccess { (allFamilies, myFamilies) ->
+                lastFamiliesRefreshAtMillis = System.currentTimeMillis()
                 _uiState.update { state ->
                     state.copy(
                         loading = false,
+                        familiesLoadedOnce = true,
                     ).withVisibleFamilies(
                         allFamilies = allFamilies,
                         myFamilies = myFamilies,
@@ -415,6 +433,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                     _uiState.value = FamilyUiState(
                         networkStatus = currentState.networkStatus,
                         pinnedFamilyIds = currentState.pinnedFamilyIds,
+                        familiesLoadedOnce = currentState.familiesLoadedOnce,
                     ).withVisibleFamilies(pinnedFamilyIds = currentState.pinnedFamilyIds)
                 }
             }

@@ -2,7 +2,7 @@
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_create_family_screen"
+    android:background="@drawable/bg_surface_light"
     android:clipToPadding="false"
     android:fillViewport="true"
     android:scrollbars="none">
@@ -19,15 +19,18 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_create_family_card"
+            android:background="#F8F7FA"
             android:gravity="center_horizontal"
             android:orientation="vertical"
-            android:padding="20dp">
+            android:paddingLeft="20dp"
+            android:paddingTop="24dp"
+            android:paddingRight="20dp"
+            android:paddingBottom="24dp">
 
             <ImageView
                 android:id="@+id/ivSelectedFamilyIcon"
-                android:layout_width="104dp"
-                android:layout_height="104dp"
+                android:layout_width="100dp"
+                android:layout_height="100dp"
                 android:adjustViewBounds="true"
                 android:background="@drawable/bg_selected_family_icon"
                 android:contentDescription="Selected family icon"
@@ -40,7 +43,7 @@
                 android:layout_marginTop="16dp"
                 android:text="Create a Family"
                 android:textColor="#1F2937"
-                android:textSize="24sp"
+                android:textSize="30sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -49,16 +52,22 @@
                 android:layout_marginTop="8dp"
                 android:gravity="center"
                 android:text="Pick a name and icon so everyone can spot it right away."
-                android:textColor="#6B7280"
+                android:textColor="#575565"
                 android:textSize="14sp" />
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="20dp"
+                android:background="#E4E0EA" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
+                android:layout_marginTop="18dp"
                 android:text="Family name"
-                android:textColor="#374151"
-                android:textSize="14sp"
+                android:textColor="#6A6777"
+                android:textSize="13sp"
                 android:textStyle="bold" />
 
             <EditText
@@ -84,32 +93,15 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:text="Your family members will see this name."
-                android:textColor="#6B7280"
+                android:textColor="#7A7787"
                 android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/tvFamilyPreviewName"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
-                android:background="@drawable/bg_info_box"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:paddingLeft="14dp"
-                android:paddingTop="8dp"
-                android:paddingRight="14dp"
-                android:paddingBottom="8dp"
-                android:text="Your family name will show up here"
-                android:textColor="#3559B7"
-                android:textSize="13sp"
-                android:textStyle="bold" />
         </LinearLayout>
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:background="@drawable/bg_info_box"
+            android:layout_marginTop="18dp"
+            android:background="#EEF4FB"
             android:orientation="horizontal"
             android:padding="16dp">
 
@@ -135,16 +127,14 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:background="@drawable/bg_create_family_card"
-            android:orientation="vertical"
-            android:padding="20dp">
+            android:layout_marginTop="20dp"
+            android:orientation="vertical">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="Choose an icon"
-                android:textColor="#1F2937"
+                android:textColor="#1E1D26"
                 android:textSize="18sp"
                 android:textStyle="bold" />
 
@@ -153,7 +143,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:text="Pick one that feels right for your family."
-                android:textColor="#6B7280"
+                android:textColor="#7A7787"
                 android:textSize="13sp" />
 
             <GridLayout
@@ -171,7 +161,7 @@
             android:id="@+id/btnCreateFamily"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="20dp"
+            android:layout_marginTop="24dp"
             android:background="@drawable/bg_primary_action_button"
             android:enabled="false"
             android:minHeight="54dp"

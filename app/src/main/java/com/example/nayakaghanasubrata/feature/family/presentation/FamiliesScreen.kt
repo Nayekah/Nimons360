@@ -1,6 +1,7 @@
 package com.example.nayakaghanasubrata.feature.family.presentation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,10 +15,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -25,7 +26,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.key
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,31 +54,42 @@ fun FamiliesScreen(
     val currentFamilies = if (selectedFilter == FamiliesFilter.ALL) allFamilies else myFamilies
     val pinnedFamilies = currentFamilies.filter { it.isPinned }
     val otherFamilies = currentFamilies.filterNot { it.isPinned }
+    var unpinnedPage by rememberSaveable(selectedFilter, appliedSearchQuery) { mutableIntStateOf(1) }
+    val unpinnedPageSize = 8
+    val visibleOtherFamilies = otherFamilies.take(unpinnedPage * unpinnedPageSize)
+    val canLoadMore = otherFamilies.size > visibleOtherFamilies.size
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.surface),
+            .background(Color(0xFFF4F3F8)),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         item {
             Column {
-                Text(
-                    text = "Families",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = buildFamiliesSummary(
-                        selectedFilter = selectedFilter,
-                        appliedSearchQuery = appliedSearchQuery,
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Color(0xFFF8F7FA),
+                    shape = RoundedCornerShape(26.dp),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 22.dp),
+                    ) {
+                        Text(
+                            text = "Families",
+                            style = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color(0xFF1E1D26),
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = buildFamiliesSummary(selectedFilter, appliedSearchQuery),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Color(0xFF575565),
+                        )
+                    }
+                }
                 Spacer(modifier = Modifier.height(16.dp))
                 OutlinedTextField(
                     value = searchQuery,
@@ -82,6 +97,7 @@ fun FamiliesScreen(
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     placeholder = { Text("Search families by name") },
+                    shape = RoundedCornerShape(16.dp),
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -101,12 +117,7 @@ fun FamiliesScreen(
 
         if (currentFamilies.isEmpty()) {
             item {
-                EmptyFamiliesState(
-                    message = buildFamiliesEmptyMessage(
-                        selectedFilter = selectedFilter,
-                        appliedSearchQuery = appliedSearchQuery,
-                    ),
-                )
+                EmptyFamiliesState(buildFamiliesEmptyMessage(selectedFilter, appliedSearchQuery))
             }
         } else {
             if (pinnedFamilies.isNotEmpty()) {
@@ -117,16 +128,19 @@ fun FamiliesScreen(
                         count = pinnedFamilies.size,
                     )
                 }
-                item {
-                    FamiliesGroup(
-                        families = pinnedFamilies,
-                        onFamilySelected = onFamilySelected,
-                        onTogglePin = onTogglePin,
+                items(
+                    items = pinnedFamilies,
+                    key = { family -> "pinned-${family.id}" },
+                ) { family ->
+                    FamilyRow(
+                        family = family,
+                        onFamilySelected = { onFamilySelected(family.id) },
+                        onTogglePin = { onTogglePin(family.id) },
                     )
                 }
             }
 
-            if (otherFamilies.isNotEmpty()) {
+            if (visibleOtherFamilies.isNotEmpty()) {
                 item {
                     FamiliesSectionHeader(
                         title = if (selectedFilter == FamiliesFilter.ALL) "All Families" else "More Families",
@@ -138,12 +152,20 @@ fun FamiliesScreen(
                         count = otherFamilies.size,
                     )
                 }
-                item {
-                    FamiliesGroup(
-                        families = otherFamilies,
-                        onFamilySelected = onFamilySelected,
-                        onTogglePin = onTogglePin,
+                items(
+                    items = visibleOtherFamilies,
+                    key = { family -> "other-${family.id}" },
+                ) { family ->
+                    FamilyRow(
+                        family = family,
+                        onFamilySelected = { onFamilySelected(family.id) },
+                        onTogglePin = { onTogglePin(family.id) },
                     )
+                }
+                if (canLoadMore) {
+                    item {
+                        LoadMoreFamiliesButton(onClick = { unpinnedPage += 1 })
+                    }
                 }
             }
         }
@@ -166,53 +188,20 @@ private fun FamiliesSectionHeader(
                 text = title,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF1E1D26),
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = caption,
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = Color(0xFF7A7787),
             )
         }
         Text(
             text = count.toString(),
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
+            color = Color(0xFF2A78CF),
         )
-    }
-}
-
-@Composable
-private fun FamiliesGroup(
-    families: List<FamilyListItemUiState>,
-    onFamilySelected: (Int) -> Unit,
-    onTogglePin: (Int) -> Unit,
-) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 1.dp,
-        shadowElevation = 0.dp,
-        border = androidx.compose.foundation.BorderStroke(
-            width = 1.dp,
-            color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f),
-        ),
-    ) {
-        Column {
-            families.forEachIndexed { index, family ->
-                key(family.id) {
-                    FamilyRow(
-                        family = family,
-                        onFamilySelected = { onFamilySelected(family.id) },
-                        onTogglePin = { onTogglePin(family.id) },
-                    )
-                    if (index != families.lastIndex) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.08f))
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -222,52 +211,60 @@ private fun FamilyRow(
     onFamilySelected: () -> Unit,
     onTogglePin: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(onClick = onFamilySelected)
-            .padding(horizontal = 18.dp, vertical = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = Color.White,
+        shadowElevation = 0.dp,
+        border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
     ) {
-        Box(
+        Row(
             modifier = Modifier
-                .size(48.dp)
-                .background(Color(0xFFEFF4FF), CircleShape),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(22.dp))
+                .clickable(onClick = onFamilySelected)
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(
-                painter = painterResource(
-                    FamilyIconCatalog.fromUrl(family.iconUrl)?.drawableResId ?: R.drawable.family_icon_1,
-                ),
-                contentDescription = family.name,
-                tint = Color.Unspecified,
-                modifier = Modifier.size(24.dp),
-            )
-        }
-        Spacer(modifier = Modifier.size(14.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = family.name,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = family.subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        IconButton(onClick = onTogglePin) {
-            Icon(
-                painter = painterResource(
-                    if (family.isPinned) R.drawable.ic_family_pin_filled else R.drawable.ic_family_pin_outline,
-                ),
-                contentDescription = if (family.isPinned) "Unpin family" else "Pin family",
-                tint = Color.Unspecified,
-            )
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .background(Color(0xFFEAF1FB), CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = painterResource(
+                        FamilyIconCatalog.fromUrl(family.iconUrl)?.drawableResId ?: R.drawable.family_icon_1,
+                    ),
+                    contentDescription = family.name,
+                    tint = Color.Unspecified,
+                    modifier = Modifier.size(24.dp),
+                )
+            }
+            Spacer(modifier = Modifier.size(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = family.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0xFF1E1D26),
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = family.subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF666373),
+                )
+            }
+            IconButton(onClick = onTogglePin) {
+                Icon(
+                    painter = painterResource(
+                        if (family.isPinned) R.drawable.ic_family_pin_filled else R.drawable.ic_family_pin_outline,
+                    ),
+                    contentDescription = if (family.isPinned) "Unpin family" else "Pin family",
+                    tint = Color(0xFF2A78CF),
+                )
+            }
         }
     }
 }
@@ -276,15 +273,38 @@ private fun FamilyRow(
 private fun EmptyFamiliesState(message: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        color = Color(0xFFF6F8FC),
+        shape = RoundedCornerShape(22.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
     ) {
         Text(
             text = message,
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 22.dp),
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = Color(0xFF666373),
         )
+    }
+}
+
+@Composable
+private fun LoadMoreFamiliesButton(onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.Center,
+    ) {
+        Surface(
+            shape = RoundedCornerShape(999.dp),
+            color = Color.Transparent,
+            border = BorderStroke(1.dp, Color(0xFFD6D3DF)),
+            modifier = Modifier.clickable(onClick = onClick),
+        ) {
+            Text(
+                text = "Show more families",
+                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.labelLarge,
+                color = Color(0xFF2A78CF),
+            )
+        }
     }
 }
 

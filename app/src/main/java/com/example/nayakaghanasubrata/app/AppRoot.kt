@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.nayakaghanasubrata.core.ui.AppConfirmationDialog
+import com.example.nayakaghanasubrata.core.ui.AppStatusDialog
 import com.example.nayakaghanasubrata.feature.auth.presentation.AuthScreen
 import com.example.nayakaghanasubrata.feature.family.presentation.CreateFamilyScreen
 import com.example.nayakaghanasubrata.feature.family.presentation.FamiliesScreen
@@ -141,11 +141,11 @@ fun Nimons360NGSApp(
             }
 
             if (!uiState.networkStatus.isConnected) {
-                AlertDialog(
-                    onDismissRequest = {},
-                    title = { Text("No Internet") },
-                    text = { Text("Your device is currently offline. Reconnect to use API features.") },
-                    confirmButton = {},
+                AppStatusDialog(
+                    title = "You're offline",
+                    message = "Some features need an internet connection. We'll reconnect automatically as soon as you're back online.",
+                    badgeLabel = "Offline",
+                    footerText = "Trying again in the background",
                 )
             }
 
@@ -156,6 +156,7 @@ fun Nimons360NGSApp(
                     confirmLabel = "Create family",
                     onConfirm = familyViewModel::confirmCreateFamily,
                     onDismiss = familyViewModel::dismissCreateFamilyDialog,
+                    badgeLabel = "New family",
                 )
             }
 
@@ -167,6 +168,7 @@ fun Nimons360NGSApp(
                     onConfirm = appViewModel::confirmSignOut,
                     onDismiss = appViewModel::dismissSignOutDialog,
                     isDestructive = true,
+                    badgeLabel = "Account",
                 )
             }
 
@@ -200,7 +202,7 @@ private fun MainAppScreen(
 
     LaunchedEffect(uiState.screen) {
         if (uiState.screen == AppScreen.FAMILIES) {
-            familyViewModel.refreshFamilies()
+            familyViewModel.ensureFamiliesLoaded()
         }
     }
 
