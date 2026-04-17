@@ -13,6 +13,9 @@ private val Context.dataStore by preferencesDataStore(name = "session")
 class SessionManager(private val context: Context) {
 
     private val tokenKey = stringPreferencesKey("token")
+    private val userNameKey = stringPreferencesKey("user_name")
+    private val userEmailKey = stringPreferencesKey("user_email")
+    private val userNimKey = stringPreferencesKey("user_nim")
 
     val tokenFlow: Flow<String?> = context.dataStore.data.map { prefs -> prefs[tokenKey] }
 
@@ -24,9 +27,32 @@ class SessionManager(private val context: Context) {
         }
     }
 
+    suspend fun saveUserData(
+        name: String,
+        email: String,
+        nim: String
+    ) {
+        context.dataStore.edit { prefs ->
+            prefs[userNameKey] = name
+            prefs[userEmailKey] = email
+            prefs[userNimKey] = nim
+        }
+    }
+
+    suspend fun getUserName(): String? {
+        return context.dataStore.data.map { it[userNameKey] }.first()
+    }
+
+    suspend fun getUserEmail(): String? {
+        return context.dataStore.data.map { it[userEmailKey] }.first()
+    }
+
     suspend fun clearSession() {
         context.dataStore.edit { prefs ->
             prefs.remove(tokenKey)
+            prefs.remove(userNameKey)
+            prefs.remove(userEmailKey)
+            prefs.remove(userNimKey)
         }
     }
 }

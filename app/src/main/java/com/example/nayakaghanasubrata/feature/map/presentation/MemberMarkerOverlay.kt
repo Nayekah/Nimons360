@@ -1,0 +1,121 @@
+package com.example.nayakaghanasubrata.feature.map.presentation
+
+import android.content.Context
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.Typeface
+import android.graphics.drawable.Drawable
+import androidx.core.content.ContextCompat
+import com.example.nayakaghanasubrata.R
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+
+class MemberMarkerOverlay(
+    mapView: MapView,
+    val memberMarker: MemberMarker,
+    private val context: Context,
+    private val onClick: (MemberMarker) -> Unit
+) : Marker(mapView) {
+
+    init {
+        position = GeoPoint(memberMarker.latitude, memberMarker.longitude)
+        setAnchor(ANCHOR_CENTER, ANCHOR_BOTTOM)
+        icon = buildIcon()
+        title = memberMarker.fullName
+        setOnMarkerClickListener { _, _ ->
+            onClick(memberMarker)
+            true
+        }
+    }
+
+    private fun buildIcon(): Drawable = MemberAvatarDrawable(
+        name = memberMarker.fullName,
+        isCurrentUser = memberMarker.isCurrentUser,
+        rotation = memberMarker.rotation,
+        context = context
+    )
+}
+
+private class MemberAvatarDrawable(
+    name: String,
+    private val isCurrentUser: Boolean,
+    private val rotation: Float,
+    context: Context
+) : Drawable() {
+
+    private val initial: String = name.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+
+    private val avatarColor: Int = run {
+        val palette = intArrayOf(
+            Color.parseColor("#4CAF50"), 
+            Color.parseColor("#F44336"), 
+            Color.parseColor("#FF9800"), 
+            Color.parseColor("#9C27B0"), 
+            Color.parseColor("#2196F3"), 
+            Color.parseColor("#00BCD4"), 
+        )
+        if (isCurrentUser) Color.parseColor("#2979FF")
+        else palette[Math.abs(name.hashCode()) % (palette.size - 1) + 1]
+    }
+
+    private val circlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = avatarColor
+        style = Paint.Style.FILL
+    }
+    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = 3f
+    }
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        textSize = 28f
+        typeface = Typeface.DEFAULT_BOLD
+        textAlign = Paint.Align.CENTER
+    }
+    private val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = avatarColor
+        style = Paint.Style.FILL
+    }
+
+    private val SIZE_W = 80
+    private val SIZE_H = 100
+    private val RADIUS = 36f
+    private val CX = SIZE_W / 2f
+    private val CY = SIZE_H / 2f + 10 
+
+    override fun getIntrinsicWidth() = SIZE_W
+    override fun getIntrinsicHeight() = SIZE_H
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        val cx = b.exactCenterX()
+        val cy = b.exactCenterY() + 10f
+
+        if (isCurrentUser) {
+            canvas.save()
+            canvas.rotate(rotation, cx, cy)
+            val arrowPath = Path().apply {
+                moveTo(cx, cy - RADIUS - 18f)
+                lineTo(cx - 10f, cy - RADIUS - 2f)
+                lineTo(cx + 10f, cy - RADIUS - 2f)
+                close()
+            }
+            canvas.drawPath(arrowPath, arrowPaint)
+            canvas.restore()
+        }
+
+        canvas.drawCircle(cx, cy, RADIUS, circlePaint)
+        canvas.drawCircle(cx, cy, RADIUS, strokePaint)
+
+        val textY = cy - (textPaint.descent() + textPaint.ascent()) / 2f
+        canvas.drawText(initial, cx, textY, textPaint)
+    }
+
+    override fun setAlpha(alpha: Int) { circlePaint.alpha = alpha }
+    override fun setColorFilter(cf: android.graphics.ColorFilter?) { circlePaint.colorFilter = cf }
+    @Deprecated("Deprecated in Java") override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+}

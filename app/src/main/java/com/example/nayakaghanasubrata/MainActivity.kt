@@ -1,7 +1,7 @@
 package com.example.nayakaghanasubrata
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
 import com.example.nayakaghanasubrata.app.AppViewModel
@@ -9,7 +9,7 @@ import com.example.nayakaghanasubrata.app.Nimons360NGSApp
 import com.example.nayakaghanasubrata.core.ui.theme.Nimons360NGSTheme
 import com.example.nayakaghanasubrata.feature.family.presentation.FamilyViewModel
 
-class MainActivity : ComponentActivity() {
+class MainActivity : AppCompatActivity() {
 
     private val appViewModel: AppViewModel by viewModels()
     private val familyViewModel: FamilyViewModel by viewModels()
