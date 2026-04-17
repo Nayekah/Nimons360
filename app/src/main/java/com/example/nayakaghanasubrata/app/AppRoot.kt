@@ -62,6 +62,7 @@ import com.example.nayakaghanasubrata.feature.family.presentation.FamilyDetailSc
 import com.example.nayakaghanasubrata.feature.family.presentation.FamilyIconCatalog
 import com.example.nayakaghanasubrata.feature.family.presentation.FamilyUiState
 import com.example.nayakaghanasubrata.feature.family.presentation.FamilyViewModel
+import com.example.nayakaghanasubrata.feature.home.presentation.HomeScreen
 import com.example.nayakaghanasubrata.feature.profile.presentation.ProfileScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -201,8 +202,10 @@ private fun MainAppScreen(
     )
 
     LaunchedEffect(uiState.screen) {
-        if (uiState.screen == AppScreen.FAMILIES) {
-            familyViewModel.ensureFamiliesLoaded()
+        when (uiState.screen) {
+            AppScreen.HOME -> familyViewModel.ensureHomeLoaded()
+            AppScreen.FAMILIES -> familyViewModel.ensureFamiliesLoaded()
+            else -> Unit
         }
     }
 
@@ -291,7 +294,12 @@ private fun MainAppScreen(
 
             Box(modifier = Modifier.fillMaxSize()) {
                 when (uiState.screen) {
-                    AppScreen.HOME -> EmptyHomeScreen()
+                    AppScreen.HOME -> HomeScreen(
+                        myFamilies = familyUiState.homeMyFamilies,
+                        discoverFamilies = familyUiState.discoverFamilies,
+                        onMyFamilyClick = familyViewModel::openFamilyDetail,
+                        onDiscoverFamilyClick = familyViewModel::openFamilyDetail,
+                    )
                     AppScreen.MAP -> PlaceholderScreen("Map screen")
                     AppScreen.FAMILIES -> FamiliesScreen(
                         selectedFilter = familyUiState.familiesFilter,
@@ -452,15 +460,6 @@ private fun AppBottomBar(
             }
         }
     }
-}
-
-@Composable
-private fun EmptyHomeScreen() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFFF2F1F6)),
-    )
 }
 
 private enum class AppDestinations(

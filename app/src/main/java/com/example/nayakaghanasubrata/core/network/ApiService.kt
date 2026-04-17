@@ -25,6 +25,9 @@ interface ApiService {
     @GET("/api/me/families")
     suspend fun getMyFamilies(): ApiEnvelope<List<MyFamilyDto>>
 
+    @GET("/api/families/discover")
+    suspend fun getDiscoverFamilies(): ApiEnvelope<List<DiscoverFamilyDto>>
+
     @POST("/api/families/join")
     suspend fun joinFamily(@Body request: JoinFamilyRequest): ApiEnvelope<JoinFamilyResultDto>
 

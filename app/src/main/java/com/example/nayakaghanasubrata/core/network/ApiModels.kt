@@ -53,6 +53,11 @@ data class FamilyMemberDto(
     val joinedAt: String? = null,
 )
 
+data class DiscoverFamilyMemberDto(
+    val fullName: String,
+    val email: String,
+)
+
 data class FamilyDetailDto(
     val id: Int,
     val name: String,
@@ -72,6 +77,14 @@ data class MyFamilyDto(
     val createdAt: String,
     val updatedAt: String,
     val members: List<FamilyMemberDto>,
+)
+
+data class DiscoverFamilyDto(
+    val id: Int,
+    val name: String,
+    val iconUrl: String,
+    val createdAt: String,
+    val members: List<DiscoverFamilyMemberDto>,
 )
 
 data class JoinFamilyResultDto(

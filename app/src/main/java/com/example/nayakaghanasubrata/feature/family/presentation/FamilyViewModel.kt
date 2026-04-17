@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.nayakaghanasubrata.core.network.ConnectionType
+import com.example.nayakaghanasubrata.core.network.DiscoverFamilyDto
+import com.example.nayakaghanasubrata.core.network.DiscoverFamilyMemberDto
 import com.example.nayakaghanasubrata.core.network.FamilyDetailDto
 import com.example.nayakaghanasubrata.core.network.FamilyMemberDto
 import com.example.nayakaghanasubrata.core.network.FamilySummaryDto
@@ -36,11 +38,14 @@ data class FamilyUiState(
     val familiesFilter: FamiliesFilter = FamiliesFilter.ALL,
     val familySearchQuery: String = "",
     val appliedFamilySearchQuery: String = "",
+    val homeMyFamilies: List<HomeMyFamilyUiState> = emptyList(),
+    val discoverFamilies: List<HomeDiscoverFamilyUiState> = emptyList(),
     val allFamilies: List<FamilyListItemUiState> = emptyList(),
     val myFamilies: List<FamilyListItemUiState> = emptyList(),
     val visibleAllFamilies: List<FamilyListItemUiState> = emptyList(),
     val visibleMyFamilies: List<FamilyListItemUiState> = emptyList(),
     val pinnedFamilyIds: Set<Int> = emptySet(),
+    val homeLoadedOnce: Boolean = false,
     val familiesLoadedOnce: Boolean = false,
     val feedbackMessage: String? = null,
     val shouldNavigateToFamilyDetail: Boolean = false,
@@ -58,6 +63,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
     val uiState: StateFlow<FamilyUiState> = _uiState.asStateFlow()
 
     private var searchDebounceJob: Job? = null
+    private var lastHomeRefreshAtMillis: Long = 0L
     private var lastFamiliesRefreshAtMillis: Long = 0L
 
     init {
@@ -203,6 +209,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
             runCatching {
                 familyRepository.createFamily(name = name, iconUrl = selectedIcon.iconUrl)
             }.onSuccess { family ->
+                lastHomeRefreshAtMillis = System.currentTimeMillis()
                 _uiState.update { state ->
                     state.copy(
                         loading = false,
@@ -215,9 +222,13 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                         joinFamilyCodeInput = "",
                         shouldNavigateToFamilyDetail = true,
                         feedbackMessage = "Family created. You're in.",
+                        homeLoadedOnce = true,
                     ).withVisibleFamilies(
                         allFamilies = mergeFamilyIntoList(family.toAllFamilyUiState(), state.allFamilies),
                         myFamilies = mergeFamilyIntoList(family.toMyFamilyUiState(), state.myFamilies),
+                    ).copy(
+                        homeMyFamilies = mergeHomeMyFamilyIntoList(family.toHomeMyFamilyUiState(), state.homeMyFamilies),
+                        discoverFamilies = state.discoverFamilies.filterNot { it.id == family.id },
                     )
                 }
             }.onFailure { throwable ->
@@ -262,6 +273,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 familyRepository.getFamilyDetail(family.id)
             }.onSuccess { refreshedFamily ->
+                lastHomeRefreshAtMillis = System.currentTimeMillis()
                 _uiState.update { state ->
                     state.copy(
                         loading = false,
@@ -270,9 +282,16 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                         leaveDialogVisible = false,
                         joinFamilyCodeInput = "",
                         feedbackMessage = "You're now part of this family.",
+                        homeLoadedOnce = true,
                     ).withVisibleFamilies(
                         allFamilies = mergeFamilyIntoList(refreshedFamily.toAllFamilyUiState(), state.allFamilies),
                         myFamilies = mergeFamilyIntoList(refreshedFamily.toMyFamilyUiState(), state.myFamilies),
+                    ).copy(
+                        homeMyFamilies = mergeHomeMyFamilyIntoList(
+                            refreshedFamily.toHomeMyFamilyUiState(),
+                            state.homeMyFamilies,
+                        ),
+                        discoverFamilies = state.discoverFamilies.filterNot { it.id == refreshedFamily.id },
                     )
                 }
             }.onFailure { throwable ->
@@ -314,6 +333,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 familyRepository.getFamilyDetail(family.id)
             }.onSuccess { refreshedFamily ->
+                lastHomeRefreshAtMillis = System.currentTimeMillis()
                 _uiState.update { state ->
                     state.copy(
                         loading = false,
@@ -322,9 +342,12 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                         leaveDialogVisible = false,
                         joinFamilyCodeInput = "",
                         feedbackMessage = "You left the family.",
+                        homeLoadedOnce = true,
                     ).withVisibleFamilies(
                         allFamilies = mergeFamilyIntoList(refreshedFamily.toAllFamilyUiState(), state.allFamilies),
                         myFamilies = removeFamilyFromList(family.id, state.myFamilies),
+                    ).copy(
+                        homeMyFamilies = removeHomeMyFamilyFromList(family.id, state.homeMyFamilies),
                     )
                 }
             }.onFailure { throwable ->
@@ -345,6 +368,52 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         refreshFamilies(showLoading = !hasCachedFamilies)
     }
 
+    fun ensureHomeLoaded() {
+        val state = uiState.value
+        val hasCachedHomeData = state.homeMyFamilies.isNotEmpty() || state.discoverFamilies.isNotEmpty()
+        val cacheStillFresh = System.currentTimeMillis() - lastHomeRefreshAtMillis < 60_000L
+
+        if (hasCachedHomeData && cacheStillFresh) {
+            return
+        }
+
+        refreshHome(showLoading = !hasCachedHomeData)
+    }
+
+    fun refreshHome(showLoading: Boolean = true) {
+        if (!isOnline()) {
+            if (uiState.value.homeMyFamilies.isEmpty() && uiState.value.discoverFamilies.isEmpty()) {
+                setFeedback("No internet connection. Please reconnect and try again.")
+            }
+            return
+        }
+
+        viewModelScope.launch {
+            if (showLoading) {
+                _uiState.update { it.copy(loading = true, feedbackMessage = null) }
+            }
+            runCatching {
+                val myFamilies = familyRepository.getMyFamilies()
+                val discoverFamilies = familyRepository.getDiscoverFamilies()
+                myFamilies to discoverFamilies
+            }.onSuccess { (myFamilies, discoverFamilies) ->
+                lastHomeRefreshAtMillis = System.currentTimeMillis()
+                _uiState.update { state ->
+                    state.copy(
+                        loading = false,
+                        homeLoadedOnce = true,
+                        homeMyFamilies = myFamilies.map { it.toHomeMyFamilyUiState() },
+                        discoverFamilies = discoverFamilies.map { it.toHomeDiscoverFamilyUiState() },
+                    ).withVisibleFamilies(
+                        myFamilies = myFamilies.map { it.toMyFamilyUiState() },
+                    )
+                }
+            }.onFailure { throwable ->
+                handleFailure(throwable)
+            }
+        }
+    }
+
     fun refreshFamilies(showLoading: Boolean = true) {
         if (!isOnline()) {
             if (uiState.value.allFamilies.isEmpty() && uiState.value.myFamilies.isEmpty()) {
@@ -358,18 +427,20 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update { it.copy(loading = true, feedbackMessage = null) }
             }
             runCatching {
-                val allFamilies = familyRepository.getAllFamilies().map { family -> family.toAllFamilyUiState() }
-                val myFamilies = familyRepository.getMyFamilies().map { family -> family.toMyFamilyUiState() }
+                val allFamilies = familyRepository.getAllFamilies()
+                val myFamilies = familyRepository.getMyFamilies()
                 allFamilies to myFamilies
             }.onSuccess { (allFamilies, myFamilies) ->
                 lastFamiliesRefreshAtMillis = System.currentTimeMillis()
                 _uiState.update { state ->
                     state.copy(
                         loading = false,
+                        homeMyFamilies = myFamilies.map { it.toHomeMyFamilyUiState() },
+                        homeLoadedOnce = state.homeLoadedOnce || myFamilies.isNotEmpty() || state.discoverFamilies.isNotEmpty(),
                         familiesLoadedOnce = true,
                     ).withVisibleFamilies(
-                        allFamilies = allFamilies,
-                        myFamilies = myFamilies,
+                        allFamilies = allFamilies.map { it.toAllFamilyUiState() },
+                        myFamilies = myFamilies.map { it.toMyFamilyUiState() },
                     )
                 }
             }.onFailure { throwable ->
@@ -433,6 +504,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                     _uiState.value = FamilyUiState(
                         networkStatus = currentState.networkStatus,
                         pinnedFamilyIds = currentState.pinnedFamilyIds,
+                        homeLoadedOnce = currentState.homeLoadedOnce,
                         familiesLoadedOnce = currentState.familiesLoadedOnce,
                     ).withVisibleFamilies(pinnedFamilyIds = currentState.pinnedFamilyIds)
                 }
@@ -493,6 +565,20 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         return currentFamilies.filterNot { it.id == familyId }
     }
 
+    private fun mergeHomeMyFamilyIntoList(
+        newFamily: HomeMyFamilyUiState,
+        currentFamilies: List<HomeMyFamilyUiState>,
+    ): List<HomeMyFamilyUiState> {
+        return listOf(newFamily) + currentFamilies.filterNot { it.id == newFamily.id }
+    }
+
+    private fun removeHomeMyFamilyFromList(
+        familyId: Int,
+        currentFamilies: List<HomeMyFamilyUiState>,
+    ): List<HomeMyFamilyUiState> {
+        return currentFamilies.filterNot { it.id == familyId }
+    }
+
     private fun FamilyUiState.withVisibleFamilies(
         allFamilies: List<FamilyListItemUiState> = this.allFamilies,
         myFamilies: List<FamilyListItemUiState> = this.myFamilies,
@@ -541,6 +627,16 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
+    private fun MyFamilyDto.toHomeMyFamilyUiState(): HomeMyFamilyUiState {
+        return HomeMyFamilyUiState(
+            id = id,
+            name = name,
+            iconUrl = iconUrl,
+            memberCountLabel = members.toMemberCountLabel(),
+            memberInitials = members.toMemberInitials(),
+        )
+    }
+
     private fun FamilyDetailDto.toMyFamilyUiState(): FamilyListItemUiState {
         return FamilyListItemUiState(
             id = id,
@@ -559,6 +655,25 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
+    private fun FamilyDetailDto.toHomeMyFamilyUiState(): HomeMyFamilyUiState {
+        return HomeMyFamilyUiState(
+            id = id,
+            name = name,
+            iconUrl = iconUrl,
+            memberCountLabel = members.toMemberCountLabel(),
+            memberInitials = members.toMemberInitials(),
+        )
+    }
+
+    private fun DiscoverFamilyDto.toHomeDiscoverFamilyUiState(): HomeDiscoverFamilyUiState {
+        return HomeDiscoverFamilyUiState(
+            id = id,
+            name = name,
+            iconUrl = iconUrl,
+            memberInitials = members.toDiscoverMemberInitials(),
+        )
+    }
+
     private fun List<FamilyMemberDto>.toMembersSubtitle(): String {
         val previewNames = map { it.fullName }.take(3).joinToString(", ")
 
@@ -570,5 +685,21 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                 append(previewNames)
             }
         }
+    }
+
+    private fun List<FamilyMemberDto>.toMemberCountLabel(): String {
+        return "${size} member" + if (size == 1) "" else "s"
+    }
+
+    private fun List<FamilyMemberDto>.toMemberInitials(): List<String> {
+        return mapNotNull { member -> member.fullName.firstInitialOrNull() }.take(4)
+    }
+
+    private fun List<DiscoverFamilyMemberDto>.toDiscoverMemberInitials(): List<String> {
+        return mapNotNull { member -> member.fullName.firstInitialOrNull() }.take(4)
+    }
+
+    private fun String.firstInitialOrNull(): String? {
+        return firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString()
     }
 }
