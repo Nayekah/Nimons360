@@ -480,8 +480,8 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         appliedFamilySearchQuery: String = this.appliedFamilySearchQuery,
     ): FamilyUiState {
         return copy(
-            allFamilies = allFamilies.map { it.copy(isPinned = false) },
-            myFamilies = myFamilies.map { it.copy(isPinned = false) },
+            allFamilies = allFamilies,
+            myFamilies = myFamilies,
             visibleAllFamilies = allFamilies.prepareForDisplay(pinnedFamilyIds, appliedFamilySearchQuery),
             visibleMyFamilies = myFamilies.prepareForDisplay(pinnedFamilyIds, appliedFamilySearchQuery),
             pinnedFamilyIds = pinnedFamilyIds,
