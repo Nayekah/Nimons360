@@ -14,6 +14,7 @@ import com.example.nayakaghanasubrata.core.network.SessionExpiredException
 import com.example.nayakaghanasubrata.core.session.SessionManager
 import com.example.nayakaghanasubrata.feature.family.data.FamilyRepository
 import com.example.nayakaghanasubrata.feature.family.data.local.PinnedFamilyRepository
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -119,7 +120,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
             state.withVisibleFamilies(pinnedFamilyIds = updatedPinnedIds)
         }
 
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
             runCatching {
                 pinnedFamilyRepository.setPinned(familyId = familyId, pinned = familyId in updatedPinnedIds)
             }.onFailure {
