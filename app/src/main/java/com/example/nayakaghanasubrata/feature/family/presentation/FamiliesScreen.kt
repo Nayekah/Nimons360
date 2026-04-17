@@ -266,7 +266,7 @@ private fun FamilyRow(
                     if (family.isPinned) R.drawable.ic_family_pin_filled else R.drawable.ic_family_pin_outline,
                 ),
                 contentDescription = if (family.isPinned) "Unpin family" else "Pin family",
-                tint = MaterialTheme.colorScheme.primary,
+                tint = Color.Unspecified,
             )
         }
     }
