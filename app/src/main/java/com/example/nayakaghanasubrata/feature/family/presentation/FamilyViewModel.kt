@@ -13,6 +13,9 @@ import com.example.nayakaghanasubrata.core.network.NetworkStatus
 import com.example.nayakaghanasubrata.core.network.SessionExpiredException
 import com.example.nayakaghanasubrata.core.session.SessionManager
 import com.example.nayakaghanasubrata.feature.family.data.FamilyRepository
+import com.example.nayakaghanasubrata.feature.family.data.local.PinnedFamilyRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,8 +33,13 @@ data class FamilyUiState(
     val leaveDialogVisible: Boolean = false,
     val joinFamilyCodeInput: String = "",
     val familiesFilter: FamiliesFilter = FamiliesFilter.ALL,
+    val familySearchQuery: String = "",
+    val appliedFamilySearchQuery: String = "",
     val allFamilies: List<FamilyListItemUiState> = emptyList(),
     val myFamilies: List<FamilyListItemUiState> = emptyList(),
+    val visibleAllFamilies: List<FamilyListItemUiState> = emptyList(),
+    val visibleMyFamilies: List<FamilyListItemUiState> = emptyList(),
+    val pinnedFamilyIds: Set<Int> = emptySet(),
     val feedbackMessage: String? = null,
     val shouldNavigateToFamilyDetail: Boolean = false,
     val networkStatus: NetworkStatus = NetworkStatus(isConnected = false, type = ConnectionType.NONE),
@@ -41,14 +49,18 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
 
     private val sessionManager = SessionManager(application.applicationContext)
     private val familyRepository = FamilyRepository(sessionManager)
+    private val pinnedFamilyRepository = PinnedFamilyRepository(application.applicationContext)
     private val networkMonitor = NetworkMonitor(application.applicationContext)
 
     private val _uiState = MutableStateFlow(FamilyUiState())
     val uiState: StateFlow<FamilyUiState> = _uiState.asStateFlow()
 
+    private var searchDebounceJob: Job? = null
+
     init {
         observeSession()
         observeNetwork()
+        loadPinnedFamilies()
     }
 
     fun onCreateFamilyNameChanged(value: String) {
@@ -81,6 +93,43 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
 
     fun onFamiliesFilterSelected(filter: FamiliesFilter) {
         _uiState.update { it.copy(familiesFilter = filter) }
+    }
+
+    fun onFamilySearchQueryChanged(value: String) {
+        _uiState.update { it.copy(familySearchQuery = value) }
+
+        searchDebounceJob?.cancel()
+        searchDebounceJob = viewModelScope.launch {
+            delay(300)
+            _uiState.update { state ->
+                state.withVisibleFamilies(appliedFamilySearchQuery = value)
+            }
+        }
+    }
+
+    fun toggleFamilyPin(familyId: Int) {
+        val previousPinnedIds = uiState.value.pinnedFamilyIds
+        val updatedPinnedIds = if (familyId in previousPinnedIds) {
+            previousPinnedIds - familyId
+        } else {
+            previousPinnedIds + familyId
+        }
+
+        _uiState.update { state ->
+            state.withVisibleFamilies(pinnedFamilyIds = updatedPinnedIds)
+        }
+
+        viewModelScope.launch {
+            runCatching {
+                pinnedFamilyRepository.setPinned(familyId = familyId, pinned = familyId in updatedPinnedIds)
+            }.onFailure {
+                _uiState.update { state ->
+                    state.withVisibleFamilies(pinnedFamilyIds = previousPinnedIds).copy(
+                        feedbackMessage = "Couldn't update that pin right now.",
+                    )
+                }
+            }
+        }
     }
 
     fun openJoinDialog() {
@@ -151,8 +200,8 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
             runCatching {
                 familyRepository.createFamily(name = name, iconUrl = selectedIcon.iconUrl)
             }.onSuccess { family ->
-                _uiState.update {
-                    it.copy(
+                _uiState.update { state ->
+                    state.copy(
                         loading = false,
                         createFamilyName = "",
                         selectedFamilyIconId = FamilyIconCatalog.default.id,
@@ -162,9 +211,10 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                         leaveDialogVisible = false,
                         joinFamilyCodeInput = "",
                         shouldNavigateToFamilyDetail = true,
-                        myFamilies = mergeFamilyIntoList(family.toMyFamilyUiState(), it.myFamilies),
-                        allFamilies = mergeFamilyIntoList(family.toAllFamilyUiState(), it.allFamilies),
                         feedbackMessage = "Family created. You're in.",
+                    ).withVisibleFamilies(
+                        allFamilies = mergeFamilyIntoList(family.toAllFamilyUiState(), state.allFamilies),
+                        myFamilies = mergeFamilyIntoList(family.toMyFamilyUiState(), state.myFamilies),
                     )
                 }
             }.onFailure { throwable ->
@@ -209,16 +259,17 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 familyRepository.getFamilyDetail(family.id)
             }.onSuccess { refreshedFamily ->
-                _uiState.update {
-                    it.copy(
+                _uiState.update { state ->
+                    state.copy(
                         loading = false,
                         currentFamilyDetail = refreshedFamily,
                         joinDialogVisible = false,
                         leaveDialogVisible = false,
                         joinFamilyCodeInput = "",
-                        myFamilies = mergeFamilyIntoList(refreshedFamily.toMyFamilyUiState(), it.myFamilies),
-                        allFamilies = mergeFamilyIntoList(refreshedFamily.toAllFamilyUiState(), it.allFamilies),
                         feedbackMessage = "You're now part of this family.",
+                    ).withVisibleFamilies(
+                        allFamilies = mergeFamilyIntoList(refreshedFamily.toAllFamilyUiState(), state.allFamilies),
+                        myFamilies = mergeFamilyIntoList(refreshedFamily.toMyFamilyUiState(), state.myFamilies),
                     )
                 }
             }.onFailure { throwable ->
@@ -260,16 +311,17 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 familyRepository.getFamilyDetail(family.id)
             }.onSuccess { refreshedFamily ->
-                _uiState.update {
-                    it.copy(
+                _uiState.update { state ->
+                    state.copy(
                         loading = false,
                         currentFamilyDetail = refreshedFamily,
                         joinDialogVisible = false,
                         leaveDialogVisible = false,
                         joinFamilyCodeInput = "",
-                        myFamilies = removeFamilyFromList(family.id, it.myFamilies),
-                        allFamilies = mergeFamilyIntoList(refreshedFamily.toAllFamilyUiState(), it.allFamilies),
                         feedbackMessage = "You left the family.",
+                    ).withVisibleFamilies(
+                        allFamilies = mergeFamilyIntoList(refreshedFamily.toAllFamilyUiState(), state.allFamilies),
+                        myFamilies = removeFamilyFromList(family.id, state.myFamilies),
                     )
                 }
             }.onFailure { throwable ->
@@ -289,13 +341,14 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, feedbackMessage = null) }
             runCatching {
-                val allFamilies = familyRepository.getAllFamilies().map { family -> family.toUiState() }
-                val myFamilies = familyRepository.getMyFamilies().map { family -> family.toUiState() }
+                val allFamilies = familyRepository.getAllFamilies().map { family -> family.toAllFamilyUiState() }
+                val myFamilies = familyRepository.getMyFamilies().map { family -> family.toMyFamilyUiState() }
                 allFamilies to myFamilies
             }.onSuccess { (allFamilies, myFamilies) ->
-                _uiState.update {
-                    it.copy(
+                _uiState.update { state ->
+                    state.copy(
                         loading = false,
+                    ).withVisibleFamilies(
                         allFamilies = allFamilies,
                         myFamilies = myFamilies,
                     )
@@ -341,11 +394,27 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(shouldNavigateToFamilyDetail = false) }
     }
 
+    private fun loadPinnedFamilies() {
+        viewModelScope.launch {
+            runCatching {
+                pinnedFamilyRepository.getPinnedFamilyIds()
+            }.onSuccess { pinnedIds ->
+                _uiState.update { state ->
+                    state.withVisibleFamilies(pinnedFamilyIds = pinnedIds)
+                }
+            }
+        }
+    }
+
     private fun observeSession() {
         viewModelScope.launch {
             sessionManager.tokenFlow.collectLatest { token ->
                 if (token.isNullOrBlank()) {
-                    _uiState.value = FamilyUiState(networkStatus = _uiState.value.networkStatus)
+                    val currentState = _uiState.value
+                    _uiState.value = FamilyUiState(
+                        networkStatus = currentState.networkStatus,
+                        pinnedFamilyIds = currentState.pinnedFamilyIds,
+                    ).withVisibleFamilies(pinnedFamilyIds = currentState.pinnedFamilyIds)
                 }
             }
         }
@@ -365,6 +434,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update {
                     it.copy(
                         loading = false,
+                        createFamilyDialogVisible = false,
                         joinDialogVisible = false,
                         leaveDialogVisible = false,
                         feedbackMessage = "Session expired. Please login again.",
@@ -393,7 +463,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         newFamily: FamilyListItemUiState,
         currentFamilies: List<FamilyListItemUiState>,
     ): List<FamilyListItemUiState> {
-        return listOf(newFamily) + currentFamilies.filterNot { it.id == newFamily.id }
+        return listOf(newFamily.copy(isPinned = false)) + currentFamilies.filterNot { it.id == newFamily.id }
     }
 
     private fun removeFamilyFromList(
@@ -403,23 +473,51 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         return currentFamilies.filterNot { it.id == familyId }
     }
 
-    private fun FamilySummaryDto.toUiState(): FamilyListItemUiState {
+    private fun FamilyUiState.withVisibleFamilies(
+        allFamilies: List<FamilyListItemUiState> = this.allFamilies,
+        myFamilies: List<FamilyListItemUiState> = this.myFamilies,
+        pinnedFamilyIds: Set<Int> = this.pinnedFamilyIds,
+        appliedFamilySearchQuery: String = this.appliedFamilySearchQuery,
+    ): FamilyUiState {
+        return copy(
+            allFamilies = allFamilies.map { it.copy(isPinned = false) },
+            myFamilies = myFamilies.map { it.copy(isPinned = false) },
+            visibleAllFamilies = allFamilies.prepareForDisplay(pinnedFamilyIds, appliedFamilySearchQuery),
+            visibleMyFamilies = myFamilies.prepareForDisplay(pinnedFamilyIds, appliedFamilySearchQuery),
+            pinnedFamilyIds = pinnedFamilyIds,
+            appliedFamilySearchQuery = appliedFamilySearchQuery,
+        )
+    }
+
+    private fun List<FamilyListItemUiState>.prepareForDisplay(
+        pinnedFamilyIds: Set<Int>,
+        query: String,
+    ): List<FamilyListItemUiState> {
+        val trimmedQuery = query.trim()
+        val prepared = map { family -> family.copy(isPinned = family.id in pinnedFamilyIds) }
+            .filter { family ->
+                trimmedQuery.isBlank() || family.name.contains(trimmedQuery, ignoreCase = true)
+            }
+
+        val (pinned, unpinned) = prepared.partition { it.isPinned }
+        return pinned + unpinned
+    }
+
+    private fun FamilySummaryDto.toAllFamilyUiState(): FamilyListItemUiState {
         return FamilyListItemUiState(
             id = id,
             name = name,
             iconUrl = iconUrl,
             subtitle = "Open for new members",
-            badgeText = "Explore",
         )
     }
 
-    private fun MyFamilyDto.toUiState(): FamilyListItemUiState {
+    private fun MyFamilyDto.toMyFamilyUiState(): FamilyListItemUiState {
         return FamilyListItemUiState(
             id = id,
             name = name,
             iconUrl = iconUrl,
             subtitle = members.toMembersSubtitle(),
-            badgeText = "Code $familyCode",
         )
     }
 
@@ -429,7 +527,6 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
             name = name,
             iconUrl = iconUrl,
             subtitle = members.toMembersSubtitle(),
-            badgeText = familyCode?.let { "Code $it" } ?: "You're in",
         )
     }
 
@@ -439,7 +536,6 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
             name = name,
             iconUrl = iconUrl,
             subtitle = if (members.isEmpty()) "Open for new members" else members.toMembersSubtitle(),
-            badgeText = "Explore",
         )
     }
 

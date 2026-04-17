@@ -297,10 +297,14 @@ private fun MainAppScreen(
                     AppScreen.MAP -> PlaceholderScreen("Map screen")
                     AppScreen.FAMILIES -> FamiliesScreen(
                         selectedFilter = familyUiState.familiesFilter,
-                        allFamilies = familyUiState.allFamilies,
-                        myFamilies = familyUiState.myFamilies,
+                        searchQuery = familyUiState.familySearchQuery,
+                        appliedSearchQuery = familyUiState.appliedFamilySearchQuery,
+                        allFamilies = familyUiState.visibleAllFamilies,
+                        myFamilies = familyUiState.visibleMyFamilies,
+                        onSearchQueryChanged = familyViewModel::onFamilySearchQueryChanged,
                         onFilterSelected = familyViewModel::onFamiliesFilterSelected,
                         onFamilySelected = familyViewModel::openFamilyDetail,
+                        onTogglePin = familyViewModel::toggleFamilyPin,
                     )
                     AppScreen.PROFILE -> ProfileScreen(
                         name = uiState.user?.fullName.orEmpty(),

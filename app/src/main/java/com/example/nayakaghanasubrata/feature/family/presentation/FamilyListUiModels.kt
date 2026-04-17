@@ -10,5 +10,5 @@ data class FamilyListItemUiState(
     val name: String,
     val iconUrl: String,
     val subtitle: String,
-    val badgeText: String,
+    val isPinned: Boolean = false,
 )
