@@ -68,28 +68,6 @@ fun FamiliesScreen(
     ) {
         item {
             Column {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = Color(0xFFF8F7FA),
-                    shape = RoundedCornerShape(26.dp),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 22.dp),
-                    ) {
-                        Text(
-                            text = "Families",
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = Color(0xFF1E1D26),
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = buildFamiliesSummary(selectedFilter, appliedSearchQuery),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color(0xFF575565),
-                        )
-                    }
-                }
                 Spacer(modifier = Modifier.height(16.dp))
                 OutlinedTextField(
                     value = searchQuery,
@@ -305,18 +283,6 @@ private fun LoadMoreFamiliesButton(onClick: () -> Unit) {
                 color = Color(0xFF2A78CF),
             )
         }
-    }
-}
-
-private fun buildFamiliesSummary(
-    selectedFilter: FamiliesFilter,
-    appliedSearchQuery: String,
-): String {
-    val trimmedQuery = appliedSearchQuery.trim()
-    return when {
-        trimmedQuery.isNotBlank() -> "Showing families that match \"$trimmedQuery\"."
-        selectedFilter == FamiliesFilter.ALL -> "Find a family you'd like to be part of."
-        else -> "The families you're already part of."
     }
 }
 
