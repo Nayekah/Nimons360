@@ -1,7 +1,7 @@
 package com.example.nayakaghanasubrata.app
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,34 +11,34 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.BottomAppBar
-import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.FabPosition
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -48,7 +48,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.nayakaghanasubrata.core.ui.AppConfirmationDialog
@@ -56,8 +59,8 @@ import com.example.nayakaghanasubrata.feature.auth.presentation.AuthScreen
 import com.example.nayakaghanasubrata.feature.family.presentation.CreateFamilyScreen
 import com.example.nayakaghanasubrata.feature.family.presentation.FamiliesScreen
 import com.example.nayakaghanasubrata.feature.family.presentation.FamilyDetailScreen
-import com.example.nayakaghanasubrata.feature.family.presentation.FamilyUiState
 import com.example.nayakaghanasubrata.feature.family.presentation.FamilyIconCatalog
+import com.example.nayakaghanasubrata.feature.family.presentation.FamilyUiState
 import com.example.nayakaghanasubrata.feature.family.presentation.FamilyViewModel
 import com.example.nayakaghanasubrata.feature.profile.presentation.ProfileScreen
 
@@ -207,7 +210,7 @@ private fun MainAppScreen(
                 title = {
                     Text(
                         text = when (uiState.screen) {
-                            AppScreen.HOME -> "Home"
+                            AppScreen.HOME -> "Nimons360"
                             AppScreen.MAP -> "Map"
                             AppScreen.FAMILIES -> "Families"
                             AppScreen.PROFILE -> "Profile"
@@ -215,6 +218,8 @@ private fun MainAppScreen(
                             AppScreen.FAMILY_DETAIL -> familyUiState.currentFamilyDetail?.name ?: "Family Detail"
                             AppScreen.AUTH -> "Auth"
                         },
+                        color = Color(0xFF1E1D26),
+                        fontWeight = FontWeight.Bold,
                     )
                 },
                 navigationIcon = {
@@ -226,74 +231,65 @@ private fun MainAppScreen(
                 },
                 actions = {
                     if (isMainTabScreen) {
-                        Text(
-                            text = uiState.networkStatus.type.name,
-                            style = MaterialTheme.typography.labelMedium,
-                            modifier = Modifier.padding(end = 12.dp),
-                        )
                         IconButton(onClick = appViewModel::openProfile) {
                             val initial = uiState.user?.fullName?.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
                             Box(
                                 modifier = Modifier
-                                    .size(32.dp)
+                                    .size(40.dp)
                                     .background(
-                                        color = MaterialTheme.colorScheme.primaryContainer,
+                                        color = Color(0xFF2A78CF),
                                         shape = CircleShape,
                                     ),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(initial)
+                                Text(initial, color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
+                    containerColor = Color(0xFFF8F7FA),
+                    titleContentColor = Color(0xFF1E1D26),
                 ),
             )
         },
         bottomBar = {
             if (isMainTabScreen) {
-                BottomAppBar(
-                    actions = {
-                        AppDestinations.entries.forEach { destination ->
-                            NavigationBarItem(
-                                selected = destination.tab == uiState.selectedTab,
-                                onClick = { appViewModel.selectTab(destination.tab) },
-                                icon = {
-                                    Icon(
-                                        imageVector = destination.icon,
-                                        contentDescription = destination.label,
-                                    )
-                                },
-                                label = { Text(destination.label) },
-                            )
-                        }
-                    },
-                    containerColor = BottomAppBarDefaults.containerColor,
+                AppBottomBar(
+                    selectedTab = uiState.selectedTab,
+                    onTabClick = appViewModel::selectTab,
                 )
             }
         },
         floatingActionButton = {
             if (isMainTabScreen) {
-                FloatingActionButton(onClick = appViewModel::openCreateFamily) {
+                FloatingActionButton(
+                    onClick = appViewModel::openCreateFamily,
+                    shape = RoundedCornerShape(18.dp),
+                    containerColor = Color(0xFFD7E4F5),
+                    contentColor = Color(0xFF1E6DC5),
+                ) {
                     Icon(Icons.Default.Add, contentDescription = "Create Family")
                 }
             }
         },
         floatingActionButtonPosition = FabPosition.End,
     ) { innerPadding ->
-        Box(
-            modifier = Modifier.fillMaxSize(),
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding),
-                contentAlignment = Alignment.Center,
-            ) {
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(Color(0xFFDCD9E5)),
+            )
+
+            Box(modifier = Modifier.fillMaxSize()) {
                 when (uiState.screen) {
-                    AppScreen.HOME -> PlaceholderScreen("Home screen")
+                    AppScreen.HOME -> EmptyHomeScreen()
                     AppScreen.MAP -> PlaceholderScreen("Map screen")
                     AppScreen.FAMILIES -> FamiliesScreen(
                         selectedFilter = familyUiState.familiesFilter,
@@ -320,25 +316,24 @@ private fun MainAppScreen(
                         onIconSelected = familyViewModel::onCreateFamilyIconSelected,
                         onCreateFamily = familyViewModel::requestCreateFamily,
                     )
-                AppScreen.FAMILY_DETAIL -> familyUiState.currentFamilyDetail?.let { family ->
-                    FamilyDetailScreen(
-                        family = family,
-                        joinDialogVisible = familyUiState.joinDialogVisible,
-                        leaveDialogVisible = familyUiState.leaveDialogVisible,
-                        joinFamilyCodeInput = familyUiState.joinFamilyCodeInput,
-                        onJoinFamilyCodeChanged = familyViewModel::onJoinFamilyCodeChanged,
-                        onOpenJoinDialog = familyViewModel::openJoinDialog,
-                        onDismissJoinDialog = familyViewModel::dismissJoinDialog,
-                        onJoinFamily = familyViewModel::joinCurrentFamily,
-                        onOpenLeaveDialog = familyViewModel::openLeaveDialog,
-                        onDismissLeaveDialog = familyViewModel::dismissLeaveDialog,
-                        onLeaveFamily = familyViewModel::leaveCurrentFamily,
-                    )
-                } ?: PlaceholderScreen("Family detail unavailable")
+                    AppScreen.FAMILY_DETAIL -> familyUiState.currentFamilyDetail?.let { family ->
+                        FamilyDetailScreen(
+                            family = family,
+                            joinDialogVisible = familyUiState.joinDialogVisible,
+                            leaveDialogVisible = familyUiState.leaveDialogVisible,
+                            joinFamilyCodeInput = familyUiState.joinFamilyCodeInput,
+                            onJoinFamilyCodeChanged = familyViewModel::onJoinFamilyCodeChanged,
+                            onOpenJoinDialog = familyViewModel::openJoinDialog,
+                            onDismissJoinDialog = familyViewModel::dismissJoinDialog,
+                            onJoinFamily = familyViewModel::joinCurrentFamily,
+                            onOpenLeaveDialog = familyViewModel::openLeaveDialog,
+                            onDismissLeaveDialog = familyViewModel::dismissLeaveDialog,
+                            onLeaveFamily = familyViewModel::leaveCurrentFamily,
+                        )
+                    } ?: PlaceholderScreen("Family detail unavailable")
                     AppScreen.AUTH -> Unit
                 }
             }
-
         }
     }
 }
@@ -353,33 +348,117 @@ private fun EditNameSheet(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(16.dp),
+            .padding(horizontal = 20.dp, vertical = 10.dp),
     ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .size(width = 46.dp, height = 4.dp)
+                .background(Color(0xFFC7C5D1), RoundedCornerShape(50)),
+        )
+        Spacer(modifier = Modifier.height(18.dp))
         Text(
             text = "Edit Name",
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF191822),
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         OutlinedTextField(
             value = editNameInput,
             onValueChange = onEditNameInputChanged,
-            label = { Text("Full Name") },
+            label = { Text("Display Name") },
             modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "This name is visible to your family members",
+            style = MaterialTheme.typography.bodyMedium,
+            color = Color(0xFF5F5C6C),
+        )
+        Spacer(modifier = Modifier.height(18.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            TextButton(onClick = onDismiss) {
-                Text("Cancel")
-            }
-            Spacer(modifier = Modifier.size(8.dp))
-            Button(onClick = onSave) {
-                Text("Save")
+            OutlinedButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(56.dp),
+                shape = RoundedCornerShape(28.dp),
+                border = null,
+            ) { Text("Cancel") }
+            Button(
+                onClick = onSave,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(56.dp),
+                shape = RoundedCornerShape(28.dp),
+            ) { Text("Save") }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+    }
+}
+
+@Composable
+private fun AppBottomBar(
+    selectedTab: MainTab,
+    onTabClick: (MainTab) -> Unit,
+) {
+    Surface(
+        color = Color(0xFFF2F1F6),
+        tonalElevation = 1.dp,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 24.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            AppDestinations.entries.forEach { destination ->
+                val selected = destination.tab == selectedTab
+                Column(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { onTabClick(destination.tab) }
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(if (selected) Color(0xFFD7E4F5) else Color.Transparent)
+                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                    ) {
+                        Icon(
+                            imageVector = destination.icon,
+                            contentDescription = destination.label,
+                            tint = if (selected) Color(0xFF1E6DC5) else Color(0xFF5A5866),
+                        )
+                    }
+                    Text(
+                        text = destination.label,
+                        color = Color(0xFF33313C),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                    )
+                }
             }
         }
     }
+}
+
+@Composable
+private fun EmptyHomeScreen() {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFFF2F1F6)),
+    )
 }
 
 private enum class AppDestinations(
@@ -388,15 +467,20 @@ private enum class AppDestinations(
     val tab: MainTab,
 ) {
     HOME("Home", Icons.Default.Home, MainTab.HOME),
-    MAP("Map", Icons.Default.Favorite, MainTab.MAP),
+    MAP("Map", Icons.Default.LocationOn, MainTab.MAP),
     FAMILIES("Families", Icons.Default.AccountBox, MainTab.FAMILIES),
 }
 
 @Composable
 private fun PlaceholderScreen(label: String) {
-    Text(
-        text = label,
-        style = MaterialTheme.typography.headlineSmall,
-        textAlign = TextAlign.Center,
-    )
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.headlineSmall,
+            textAlign = TextAlign.Center,
+        )
+    }
 }

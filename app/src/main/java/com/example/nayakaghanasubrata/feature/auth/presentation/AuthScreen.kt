@@ -1,23 +1,12 @@
 package com.example.nayakaghanasubrata.feature.auth.presentation
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import android.text.method.HideReturnsTransformationMethod
+import android.text.method.PasswordTransformationMethod
+import android.view.View
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
-import com.example.nayakaghanasubrata.core.ui.theme.Nimons360NGSTheme
+import androidx.compose.ui.viewinterop.AndroidViewBinding
+import androidx.core.widget.doAfterTextChanged
+import com.example.nayakaghanasubrata.databinding.ViewAuthBinding
 
 @Composable
 fun AuthScreen(
@@ -29,63 +18,56 @@ fun AuthScreen(
     onPasswordChanged: (String) -> Unit,
     onLoginClick: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text(
-            text = "Nimons360 Login",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        OutlinedTextField(
-            value = email,
-            onValueChange = onEmailChanged,
-            label = { Text("Email") },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Spacer(modifier = Modifier.height(8.dp))
-        OutlinedTextField(
-            value = password,
-            onValueChange = onPasswordChanged,
-            label = { Text("Password") },
-            modifier = Modifier.fillMaxWidth(),
-            visualTransformation = PasswordVisualTransformation(),
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Button(
-            onClick = onLoginClick,
-            enabled = !loading,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Text("Login")
-        }
-        if (!feedbackMessage.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = feedbackMessage,
-                color = MaterialTheme.colorScheme.primary,
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        }
-    }
-}
+    AndroidViewBinding(ViewAuthBinding::inflate) {
+        val watcherTag = "text_watcher_bound"
 
-@Preview(showBackground = true)
-@Composable
-private fun AuthPreview() {
-    Nimons360NGSTheme {
-        AuthScreen(
-            loading = false,
-            email = "",
-            password = "",
-            feedbackMessage = "",
-            onEmailChanged = {},
-            onPasswordChanged = {},
-            onLoginClick = {},
-        )
+        if (emailInput.text?.toString() != email) {
+            emailInput.setText(email)
+            emailInput.setSelection(email.length)
+        }
+
+        if (passwordInput.text?.toString() != password) {
+            passwordInput.setText(password)
+            passwordInput.setSelection(password.length)
+        }
+
+        if (emailInput.getTag() != watcherTag) {
+            emailInput.doAfterTextChanged { onEmailChanged(it?.toString().orEmpty()) }
+            emailInput.setTag(watcherTag)
+        }
+
+        if (passwordInput.getTag() != watcherTag) {
+            passwordInput.doAfterTextChanged { onPasswordChanged(it?.toString().orEmpty()) }
+            passwordInput.setTag(watcherTag)
+        }
+
+        var isPasswordVisible = passwordInput.transformationMethod is HideReturnsTransformationMethod
+        passwordInput.transformationMethod = if (isPasswordVisible) {
+            HideReturnsTransformationMethod.getInstance()
+        } else {
+            PasswordTransformationMethod.getInstance()
+        }
+
+        passwordToggle.text = if (isPasswordVisible) "Hide" else "Show"
+        passwordToggle.setOnClickListener {
+            isPasswordVisible = !isPasswordVisible
+            passwordInput.transformationMethod = if (isPasswordVisible) {
+                HideReturnsTransformationMethod.getInstance()
+            } else {
+                PasswordTransformationMethod.getInstance()
+            }
+            passwordInput.setSelection(passwordInput.text?.length ?: 0)
+            passwordToggle.text = if (isPasswordVisible) "Hide" else "Show"
+        }
+
+        signInButton.isEnabled = !loading
+        signInButton.setOnClickListener { onLoginClick() }
+
+        if (feedbackMessage.isNullOrBlank()) {
+            feedbackText.visibility = View.GONE
+        } else {
+            feedbackText.visibility = View.VISIBLE
+            feedbackText.text = feedbackMessage
+        }
     }
 }
