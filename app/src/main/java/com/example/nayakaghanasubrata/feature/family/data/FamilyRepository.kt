@@ -2,6 +2,7 @@ package com.example.nayakaghanasubrata.feature.family.data
 
 import com.example.nayakaghanasubrata.core.network.ApiClientFactory
 import com.example.nayakaghanasubrata.core.network.CreateFamilyRequest
+import com.example.nayakaghanasubrata.core.network.DiscoverFamilyDto
 import com.example.nayakaghanasubrata.core.network.FamilyDetailDto
 import com.example.nayakaghanasubrata.core.network.FamilySummaryDto
 import com.example.nayakaghanasubrata.core.network.JoinFamilyRequest
@@ -31,6 +32,12 @@ class FamilyRepository(sessionManager: SessionManager) {
     suspend fun getMyFamilies(): List<MyFamilyDto> {
         return safeAuthedCall {
             api.getMyFamilies().data
+        }
+    }
+
+    suspend fun getDiscoverFamilies(): List<DiscoverFamilyDto> {
+        return safeAuthedCall {
+            api.getDiscoverFamilies().data
         }
     }
 

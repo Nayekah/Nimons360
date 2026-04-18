@@ -1,0 +1,120 @@
+package com.example.nayakaghanasubrata.feature.home.presentation
+
+import android.graphics.drawable.GradientDrawable
+import android.view.LayoutInflater
+import android.view.View
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.viewinterop.AndroidViewBinding
+import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
+import com.example.nayakaghanasubrata.R
+import com.example.nayakaghanasubrata.databinding.ItemHomeDiscoverFamilyBinding
+import com.example.nayakaghanasubrata.databinding.ItemHomeMyFamilyBinding
+import com.example.nayakaghanasubrata.databinding.ViewHomeBinding
+import com.example.nayakaghanasubrata.feature.family.presentation.FamilyIconCatalog
+import com.example.nayakaghanasubrata.feature.family.presentation.HomeDiscoverFamilyUiState
+import com.example.nayakaghanasubrata.feature.family.presentation.HomeMyFamilyUiState
+
+@Composable
+fun HomeScreen(
+    myFamilies: List<HomeMyFamilyUiState>,
+    discoverFamilies: List<HomeDiscoverFamilyUiState>,
+    onMyFamilyClick: (Int) -> Unit,
+    onDiscoverFamilyClick: (Int) -> Unit,
+) {
+    AndroidViewBinding(ViewHomeBinding::inflate) {
+        val inflater = LayoutInflater.from(root.context)
+
+        myFamiliesScroll.isVisible = myFamilies.isNotEmpty()
+        myFamiliesEmptyText.isVisible = myFamilies.isEmpty()
+        myFamiliesContainer.removeAllViews()
+
+        myFamilies.forEachIndexed { index, family ->
+            val itemBinding = ItemHomeMyFamilyBinding.inflate(inflater, myFamiliesContainer, false)
+            bindFamilyIcon(itemBinding.familyIconImage, family.iconUrl)
+            itemBinding.familyNameText.text = family.name
+            itemBinding.memberCountText.text = family.memberCountLabel
+            bindMemberBadges(itemBinding.memberBadgeContainer, family.memberInitials)
+            itemBinding.root.setOnClickListener { onMyFamilyClick(family.id) }
+
+            val cardSpacing = if (index == myFamilies.lastIndex) 0 else root.context.dp(12)
+            val params = LinearLayout.LayoutParams(root.context.dp(164), LinearLayout.LayoutParams.WRAP_CONTENT)
+            params.marginEnd = cardSpacing
+            itemBinding.root.layoutParams = params
+            myFamiliesContainer.addView(itemBinding.root)
+        }
+
+        discoverFamiliesEmptyText.isVisible = discoverFamilies.isEmpty()
+        discoverFamiliesContainer.isVisible = discoverFamilies.isNotEmpty()
+        discoverFamiliesContainer.removeAllViews()
+
+        discoverFamilies.forEachIndexed { index, family ->
+            val itemBinding = ItemHomeDiscoverFamilyBinding.inflate(inflater, discoverFamiliesContainer, false)
+            bindFamilyIcon(itemBinding.familyIconImage, family.iconUrl)
+            itemBinding.familyNameText.text = family.name
+            bindMemberBadges(itemBinding.memberBadgeContainer, family.memberInitials)
+            itemBinding.root.setOnClickListener { onDiscoverFamilyClick(family.id) }
+            itemBinding.actionText.setOnClickListener { onDiscoverFamilyClick(family.id) }
+            discoverFamiliesContainer.addView(itemBinding.root)
+
+            if (index != discoverFamilies.lastIndex) {
+                discoverFamiliesContainer.addView(createDivider())
+            }
+        }
+    }
+}
+
+private fun ViewHomeBinding.createDivider(): View {
+    return View(root.context).apply {
+        setBackgroundColor(0xFFE7E3ED.toInt())
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            root.context.dp(1),
+        ).apply {
+            marginStart = root.context.dp(16)
+            marginEnd = root.context.dp(16)
+        }
+    }
+}
+
+private fun bindFamilyIcon(imageView: android.widget.ImageView, iconUrl: String) {
+    val drawableRes = FamilyIconCatalog.fromUrl(iconUrl)?.drawableResId ?: R.drawable.family_icon_1
+    imageView.setImageResource(drawableRes)
+}
+
+private fun bindMemberBadges(container: LinearLayout, initials: List<String>) {
+    container.removeAllViews()
+    container.isVisible = initials.isNotEmpty()
+
+    initials.forEachIndexed { index, initial ->
+        val badge = TextView(container.context).apply {
+            text = initial
+            textSize = 10f
+            setTextColor(ContextCompat.getColor(context, android.R.color.white))
+            gravity = android.view.Gravity.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(BADGE_COLORS[index % BADGE_COLORS.size])
+            }
+            layoutParams = LinearLayout.LayoutParams(container.context.dp(22), container.context.dp(22)).apply {
+                marginStart = if (index == 0) 0 else container.context.dp(-6)
+            }
+        }
+        container.addView(badge)
+    }
+}
+
+private fun android.content.Context.dp(value: Int): Int {
+    return (value * resources.displayMetrics.density).toInt()
+}
+
+private val BADGE_COLORS = listOf(
+    0xFF2A78CF.toInt(),
+    0xFFD64545.toInt(),
+    0xFF3A9158.toInt(),
+    0xFFF28C28.toInt(),
+    0xFF7E57C2.toInt(),
+)

@@ -22,7 +22,6 @@ import androidx.compose.material.icons.filled.AccountBox
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -55,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.nayakaghanasubrata.core.ui.AppConfirmationDialog
+import com.example.nayakaghanasubrata.core.ui.AppStatusDialog
 import com.example.nayakaghanasubrata.feature.auth.presentation.AuthScreen
 import com.example.nayakaghanasubrata.feature.family.presentation.CreateFamilyScreen
 import com.example.nayakaghanasubrata.feature.family.presentation.FamiliesScreen
@@ -62,6 +62,7 @@ import com.example.nayakaghanasubrata.feature.family.presentation.FamilyDetailSc
 import com.example.nayakaghanasubrata.feature.family.presentation.FamilyIconCatalog
 import com.example.nayakaghanasubrata.feature.family.presentation.FamilyUiState
 import com.example.nayakaghanasubrata.feature.family.presentation.FamilyViewModel
+import com.example.nayakaghanasubrata.feature.home.presentation.HomeScreen
 import com.example.nayakaghanasubrata.feature.profile.presentation.ProfileScreen
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -141,11 +142,11 @@ fun Nimons360NGSApp(
             }
 
             if (!uiState.networkStatus.isConnected) {
-                AlertDialog(
-                    onDismissRequest = {},
-                    title = { Text("No Internet") },
-                    text = { Text("Your device is currently offline. Reconnect to use API features.") },
-                    confirmButton = {},
+                AppStatusDialog(
+                    title = "You're offline",
+                    message = "Some features need an internet connection. We'll reconnect automatically as soon as you're back online.",
+                    badgeLabel = "Offline",
+                    footerText = "Trying again in the background",
                 )
             }
 
@@ -156,6 +157,7 @@ fun Nimons360NGSApp(
                     confirmLabel = "Create family",
                     onConfirm = familyViewModel::confirmCreateFamily,
                     onDismiss = familyViewModel::dismissCreateFamilyDialog,
+                    badgeLabel = "New family",
                 )
             }
 
@@ -167,6 +169,7 @@ fun Nimons360NGSApp(
                     onConfirm = appViewModel::confirmSignOut,
                     onDismiss = appViewModel::dismissSignOutDialog,
                     isDestructive = true,
+                    badgeLabel = "Account",
                 )
             }
 
@@ -199,8 +202,10 @@ private fun MainAppScreen(
     )
 
     LaunchedEffect(uiState.screen) {
-        if (uiState.screen == AppScreen.FAMILIES) {
-            familyViewModel.refreshFamilies()
+        when (uiState.screen) {
+            AppScreen.HOME -> familyViewModel.ensureHomeLoaded()
+            AppScreen.FAMILIES -> familyViewModel.ensureFamiliesLoaded()
+            else -> Unit
         }
     }
 
@@ -289,7 +294,12 @@ private fun MainAppScreen(
 
             Box(modifier = Modifier.fillMaxSize()) {
                 when (uiState.screen) {
-                    AppScreen.HOME -> EmptyHomeScreen()
+                    AppScreen.HOME -> HomeScreen(
+                        myFamilies = familyUiState.homeMyFamilies,
+                        discoverFamilies = familyUiState.discoverFamilies,
+                        onMyFamilyClick = familyViewModel::openFamilyDetail,
+                        onDiscoverFamilyClick = familyViewModel::openFamilyDetail,
+                    )
                     AppScreen.MAP -> PlaceholderScreen("Map screen")
                     AppScreen.FAMILIES -> FamiliesScreen(
                         selectedFilter = familyUiState.familiesFilter,
@@ -450,15 +460,6 @@ private fun AppBottomBar(
             }
         }
     }
-}
-
-@Composable
-private fun EmptyHomeScreen() {
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Color(0xFFF2F1F6)),
-    )
 }
 
 private enum class AppDestinations(

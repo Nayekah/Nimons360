@@ -1,6 +1,9 @@
 package com.example.nayakaghanasubrata.feature.family.presentation
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,17 +17,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,12 +31,14 @@ import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.nayakaghanasubrata.R
 import com.example.nayakaghanasubrata.core.network.FamilyDetailDto
+import com.example.nayakaghanasubrata.core.network.FamilyMemberDto
 import com.example.nayakaghanasubrata.core.ui.AppConfirmationDialog
+import com.example.nayakaghanasubrata.core.ui.AppInputDialog
 
 @Composable
 fun FamilyDetailScreen(
@@ -56,36 +57,16 @@ fun FamilyDetailScreen(
     val iconRes = FamilyIconCatalog.fromUrl(family.iconUrl)?.drawableResId ?: R.drawable.family_icon_1
 
     if (joinDialogVisible) {
-        AlertDialog(
-            onDismissRequest = onDismissJoinDialog,
-            title = { Text("Join ${family.name}") },
-            text = {
-                Column {
-                    Text(
-                        text = "Enter the 6-character code shared with you by someone in this family.",
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = joinFamilyCodeInput,
-                        onValueChange = onJoinFamilyCodeChanged,
-                        label = { Text("Family Code") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            },
-            confirmButton = {
-                Button(onClick = onJoinFamily) {
-                    Text("Join family")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = onDismissJoinDialog) {
-                    Text("Cancel")
-                }
-            },
+        AppInputDialog(
+            title = "Join ${family.name}",
+            message = "Enter the 6-character code shared with you by someone in this family.",
+            value = joinFamilyCodeInput,
+            onValueChange = onJoinFamilyCodeChanged,
+            label = "Family Code",
+            confirmLabel = "Join family",
+            onConfirm = onJoinFamily,
+            onDismiss = onDismissJoinDialog,
+            badgeLabel = "Join family",
         )
     }
 
@@ -97,209 +78,257 @@ fun FamilyDetailScreen(
             onConfirm = onLeaveFamily,
             onDismiss = onDismissLeaveDialog,
             isDestructive = true,
+            badgeLabel = "Membership",
         )
     }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(Color(0xFFF4F3F8))
             .verticalScroll(rememberScrollState())
-            .padding(16.dp)
+            .padding(bottom = 20.dp)
             .navigationBarsPadding(),
     ) {
-        Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary),
-            shape = RoundedCornerShape(24.dp),
+        Surface(
             modifier = Modifier.fillMaxWidth(),
+            color = Color(0xFFF8F7FA),
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
+                    .padding(horizontal = 20.dp, vertical = 24.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Surface(
-                    color = Color.White.copy(alpha = 0.2f),
-                    shape = CircleShape,
-                    modifier = Modifier.size(72.dp),
+                Box(
+                    modifier = Modifier
+                        .size(76.dp)
+                        .background(Color(0xFFEAF1FB), CircleShape),
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Image(
-                            painter = painterResource(iconRes),
-                            contentDescription = family.name,
-                            modifier = Modifier.size(42.dp),
-                            contentScale = ContentScale.Fit,
-                        )
-                    }
+                    Image(
+                        painter = painterResource(iconRes),
+                        contentDescription = family.name,
+                        modifier = Modifier.size(40.dp),
+                        contentScale = ContentScale.Fit,
+                    )
                 }
                 Spacer(modifier = Modifier.size(16.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = family.name,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onPrimary,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF1E1D26),
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = if (family.isMember) "You're part of this family." else "Join to see everyone in full.",
+                        text = if (family.isMember) {
+                            "You're part of this family."
+                        } else {
+                            "Join to unlock the full member list and family code."
+                        },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                        color = Color(0xFF575565),
                     )
                 }
             }
         }
 
+        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
+            FamilyInfoPanel(
+                family = family,
+                onOpenJoinDialog = onOpenJoinDialog,
+            )
+
+            Spacer(modifier = Modifier.height(22.dp))
+            SectionLabel(
+                title = "People in this family",
+                subtitle = if (family.isMember) {
+                    "Everyone in the group, in one place"
+                } else {
+                    "Some details stay hidden until you join"
+                },
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                color = Color.White,
+                border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
+            ) {
+                Column {
+                    family.members.forEachIndexed { index, member ->
+                        MemberRow(member = member, revealDetails = family.isMember)
+                        if (index != family.members.lastIndex) {
+                            HorizontalDivider(color = Color(0xFFF0ECF4))
+                        }
+                    }
+                }
+            }
+
+            if (family.isMember) {
+                Spacer(modifier = Modifier.height(18.dp))
+                OutlinedButton(
+                    onClick = onOpenLeaveDialog,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, Color(0xFFE4C7CC)),
+                ) {
+                    Text(
+                        text = "Leave this family",
+                        color = Color(0xFFB12B2B),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FamilyInfoPanel(
+    family: FamilyDetailDto,
+    onOpenJoinDialog: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
+    ) {
         if (family.isMember && !family.familyCode.isNullOrBlank()) {
-            Spacer(modifier = Modifier.height(16.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Invite Code",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = family.familyCode,
-                            style = MaterialTheme.typography.headlineSmall,
-                        )
-                    }
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Share it",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
+                        text = "Invite Code",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color(0xFF6A6777),
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = family.familyCode,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF1E1D26),
                     )
                 }
+                Text(
+                    text = "Share with someone you trust",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF7A7787),
+                    textAlign = TextAlign.End,
+                )
             }
-        } else if (!family.isMember) {
-            Spacer(modifier = Modifier.height(16.dp))
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFFF7FAFF)),
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(18.dp),
+                Text(
+                    text = "Want to join this family?",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0xFF1E1D26),
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Ask a member for the 6-character code, then join from here.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFF666373),
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Button(
+                    onClick = onOpenJoinDialog,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
                 ) {
-                    Text(
-                        text = "A few details stay hidden until you join.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Button(
-                        onClick = onOpenJoinDialog,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("Join this family")
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Ask someone in the family for the 6-character code.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    Text("Join this family")
                 }
             }
         }
+    }
+}
 
-        Spacer(modifier = Modifier.height(16.dp))
+@Composable
+private fun SectionLabel(
+    title: String,
+    subtitle: String,
+) {
+    Column {
         Text(
-            text = "People in this family",
+            text = title,
             style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFF1E1D26),
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
+            color = Color(0xFF7A7787),
+        )
+    }
+}
 
-        family.members.forEach { member ->
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(18.dp),
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    if (family.isMember) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer,
-                            shape = CircleShape,
-                            modifier = Modifier.size(42.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(member.fullName.firstOrNull()?.uppercaseChar()?.toString() ?: "?")
-                            }
-                        }
-                    } else {
-                        Surface(
-                            color = Color(0xFFE8EDF7),
-                            shape = CircleShape,
-                            modifier = Modifier.size(42.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = member.fullName.firstOrNull()?.uppercaseChar()?.toString() ?: "?",
-                                    color = Color(0xFF7E8BA0),
-                                )
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.size(12.dp))
-                    if (family.isMember) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = member.fullName,
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Spacer(modifier = Modifier.height(2.dp))
-                            Text(
-                                text = member.email,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    } else {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = member.fullName,
-                                style = MaterialTheme.typography.bodyLarge,
-                                modifier = Modifier.blur(8.dp),
-                            )
-                            Spacer(modifier = Modifier.height(6.dp))
-                            Text(
-                                text = member.email,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.blur(8.dp),
-                            )
-                        }
-                    }
-                }
+@Composable
+private fun MemberRow(
+    member: FamilyMemberDto,
+    revealDetails: Boolean,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Surface(
+            color = if (revealDetails) Color(0xFFEAF1FB) else Color(0xFFE9E6F0),
+            shape = CircleShape,
+            modifier = Modifier.size(42.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text = member.fullName.firstOrNull()?.uppercaseChar()?.toString() ?: "?",
+                    color = Color(0xFF4F678A),
+                    fontWeight = FontWeight.SemiBold,
+                )
             }
-            Spacer(modifier = Modifier.height(10.dp))
         }
-
-        if (family.isMember) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Button(
-                onClick = onOpenLeaveDialog,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text("Leave this family")
+        Column(modifier = Modifier.weight(1f)) {
+            if (revealDetails) {
+                Text(
+                    text = member.fullName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color(0xFF1E1D26),
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = member.email,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF666373),
+                )
+            } else {
+                Text(
+                    text = member.fullName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color(0xFF1E1D26),
+                    modifier = Modifier.blur(8.dp),
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = member.email,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF666373),
+                    modifier = Modifier.blur(8.dp),
+                )
             }
         }
     }

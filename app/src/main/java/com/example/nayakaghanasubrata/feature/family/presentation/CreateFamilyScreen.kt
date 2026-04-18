@@ -127,7 +127,6 @@ private fun bindCreateFamilyXml(
     createButton: Button,
 ) {
     val nameInput = root.findViewById<EditText>(R.id.etFamilyName)
-    val previewName = root.findViewById<TextView>(R.id.tvFamilyPreviewName)
     if (nameInput.text.toString() != familyName) {
         nameInput.setTag(R.id.tag_skip_text_watcher, true)
         nameInput.setText(familyName)
@@ -135,7 +134,6 @@ private fun bindCreateFamilyXml(
         nameInput.setTag(R.id.tag_skip_text_watcher, false)
     }
 
-    previewName.text = familyName.ifBlank { "Your family name will show up here" }
     createButton.isEnabled = familyName.isNotBlank()
     createButton.alpha = if (familyName.isNotBlank()) 1f else 0.65f
 
