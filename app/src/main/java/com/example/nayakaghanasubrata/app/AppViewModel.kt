@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 enum class MainTab(val title: String) {
@@ -51,6 +52,10 @@ data class UiState(
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
 
+    companion object {
+        private const val SESSION_EXPIRY_CHECK_INTERVAL_MS = 15_000L
+    }
+
     private val sessionManager = SessionManager(application.applicationContext)
     private val authRepository = AuthRepository(sessionManager)
     private val profileRepository = ProfileRepository(sessionManager)
@@ -62,6 +67,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     init {
         observeNetwork()
         observeSession()
+        observeSessionExpiryWhileActive()
     }
 
     fun onEmailChanged(value: String) {
@@ -237,6 +243,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                 } else {
+                    if (sessionManager.isSessionExpiredNow()) {
+                        handleSessionExpiredState()
+                        return@collectLatest
+                    }
+
                     _uiState.update { it.copy(tokenChecked = true) }
                     fetchMe()
                 }
@@ -248,6 +259,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             networkMonitor.status.collectLatest { status ->
                 _uiState.update { it.copy(networkStatus = status) }
+            }
+        }
+    }
+
+    private fun observeSessionExpiryWhileActive() {
+        viewModelScope.launch {
+            while (true) {
+                delay(SESSION_EXPIRY_CHECK_INTERVAL_MS)
+
+                val token = sessionManager.getTokenOnce()
+                if (token.isNullOrBlank()) {
+                    continue
+                }
+
+                if (sessionManager.isSessionExpiredNow()) {
+                    handleSessionExpiredState()
+                }
             }
         }
     }
@@ -285,15 +313,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private fun handleFailure(throwable: Throwable) {
         when (throwable) {
             is SessionExpiredException -> {
-                _uiState.update {
-                    it.copy(
-                        loading = false,
-                        user = null,
-                        screen = AppScreen.AUTH,
-                        signOutDialogVisible = false,
-                        feedbackMessage = "Session expired. Please login again.",
-                    )
-                }
+                handleSessionExpiredState()
             }
 
             else -> {
@@ -309,6 +329,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun setFeedback(message: String) {
         _uiState.update { it.copy(feedbackMessage = message) }
+    }
+
+    private suspend fun handleSessionExpiredState() {
+        sessionManager.clearSession()
+        _uiState.update {
+            it.copy(
+                tokenChecked = true,
+                loading = false,
+                user = null,
+                screen = AppScreen.AUTH,
+                signOutDialogVisible = false,
+                feedbackMessage = "Session expired. Please login again.",
+            )
+        }
     }
 
     private fun isOnline(): Boolean = uiState.value.networkStatus.isConnected

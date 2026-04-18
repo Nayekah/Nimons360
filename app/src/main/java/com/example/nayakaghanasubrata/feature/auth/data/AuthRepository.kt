@@ -12,6 +12,7 @@ class AuthRepository(private val sessionManager: SessionManager) {
     suspend fun login(email: String, password: String): UserDto {
         val response = api.login(LoginRequest(email = email, password = password))
         sessionManager.saveToken(response.data.token)
+        sessionManager.saveTokenExpiresAt(response.data.expiresAt)
         sessionManager.saveUserData(
             name = response.data.user.fullName,
             email = response.data.user.email,
