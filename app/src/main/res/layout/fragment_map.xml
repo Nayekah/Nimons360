@@ -13,6 +13,30 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent" />
 
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/holdProgressBubble"
+        android:layout_width="56dp"
+        android:layout_height="56dp"
+        android:visibility="gone"
+        app:cardBackgroundColor="@android:color/white"
+        app:cardCornerRadius="28dp"
+        app:cardElevation="10dp"
+        app:strokeColor="#D7E3FF"
+        app:strokeWidth="1dp">
+
+        <com.google.android.material.progressindicator.CircularProgressIndicator
+            android:id="@+id/holdProgressIndicator"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:layout_gravity="center"
+            android:indeterminate="false"
+            android:max="100"
+            app:indicatorColor="@color/chip_selected_bg"
+            app:indicatorSize="32dp"
+            app:trackColor="#DCE8FF"
+            app:trackThickness="4dp" />
+    </com.google.android.material.card.MaterialCardView>
+
     <LinearLayout
         android:id="@+id/topOverlay"
         android:layout_width="match_parent"
@@ -296,5 +320,67 @@
             </LinearLayout>
         </LinearLayout>
     </com.google.android.material.card.MaterialCardView>
+
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/btnZoomIn"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="244dp"
+        android:contentDescription="Zoom in"
+        app:backgroundTint="@android:color/white"
+        app:elevation="10dp"
+        app:fabSize="mini"
+        app:srcCompat="@drawable/ic_zoom_in"
+        app:tint="@color/chip_selected_bg"
+        app:strokeColor="#D7E3FF"
+        app:strokeWidth="1dp" />
+
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/btnZoomOut"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="20dp"
+        android:layout_marginBottom="184dp"
+        android:contentDescription="Zoom out"
+        app:backgroundTint="@android:color/white"
+        app:elevation="10dp"
+        app:fabSize="mini"
+        app:srcCompat="@drawable/ic_zoom_out"
+        app:tint="@color/chip_selected_bg"
+        app:strokeColor="#D7E3FF"
+        app:strokeWidth="1dp" />
+
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/btnBookmarkLocations"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="112dp"
+        android:contentDescription="Bookmarked locations"
+        app:backgroundTint="@android:color/white"
+        app:elevation="10dp"
+        app:srcCompat="@drawable/ic_bookmark"
+        app:tint="@color/chip_selected_bg"
+        app:strokeColor="#D7E3FF"
+        app:strokeWidth="1dp" />
+
+    <com.google.android.material.floatingactionbutton.FloatingActionButton
+        android:id="@+id/btnCenterSelf"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|end"
+        android:layout_marginEnd="16dp"
+        android:layout_marginBottom="40dp"
+        android:contentDescription="Center to current location"
+        app:backgroundTint="@android:color/white"
+        app:elevation="10dp"
+        app:srcCompat="@drawable/ic_my_location"
+        app:tint="@color/chip_selected_bg"
+        app:strokeColor="#D7E3FF"
+        app:strokeWidth="1dp" />
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>
