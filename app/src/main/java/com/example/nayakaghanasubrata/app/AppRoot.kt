@@ -1,5 +1,6 @@
 package com.example.nayakaghanasubrata.app
 
+import android.content.res.Configuration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -49,6 +51,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -70,6 +73,9 @@ import androidx.fragment.app.FragmentContainerView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.ui.platform.LocalContext
 import com.example.nayakaghanasubrata.feature.map.presentation.MapFragment
+
+private val AppTopBarColor = Color(0xFFF8F7FA)
+private val AppBottomBarColor = Color(0xFFF2F1F6)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -206,6 +212,7 @@ private fun MainAppScreen(
         AppScreen.MAP,
         AppScreen.FAMILIES,
     )
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
 
     LaunchedEffect(uiState.screen) {
         when (uiState.screen) {
@@ -259,7 +266,7 @@ private fun MainAppScreen(
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color(0xFFF8F7FA),
+                    containerColor = AppTopBarColor,
                     titleContentColor = Color(0xFF1E1D26),
                 ),
             )
@@ -268,6 +275,7 @@ private fun MainAppScreen(
             if (isMainTabScreen) {
                 AppBottomBar(
                     selectedTab = uiState.selectedTab,
+                    isLandscape = isLandscape,
                     onTabClick = appViewModel::selectTab,
                 )
             }
@@ -276,6 +284,9 @@ private fun MainAppScreen(
             if (isMainTabScreen) {
                 FloatingActionButton(
                     onClick = appViewModel::openCreateFamily,
+                    modifier = Modifier
+                        .then(if (isLandscape) Modifier.navigationBarsPadding() else Modifier)
+                        .padding(end = if (isLandscape) 8.dp else 4.dp, bottom = if (isLandscape) 8.dp else 0.dp),
                     shape = RoundedCornerShape(18.dp),
                     containerColor = Color(0xFFD7E4F5),
                     contentColor = Color(0xFF1E6DC5),
@@ -425,47 +436,57 @@ private fun EditNameSheet(
 @Composable
 private fun AppBottomBar(
     selectedTab: MainTab,
+    isLandscape: Boolean,
     onTabClick: (MainTab) -> Unit,
 ) {
     Surface(
-        color = Color(0xFFF2F1F6),
+        color = AppBottomBarColor,
         tonalElevation = 1.dp,
     ) {
-        Row(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+                .padding(horizontal = if (isLandscape) 12.dp else 24.dp, vertical = 8.dp),
+            contentAlignment = Alignment.Center,
         ) {
-            AppDestinations.entries.forEach { destination ->
-                val selected = destination.tab == selectedTab
-                Column(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
-                        .clickable { onTabClick(destination.tab) }
-                        .padding(horizontal = 10.dp, vertical = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(
+            Row(
+                modifier = if (isLandscape) {
+                    Modifier.widthIn(max = 520.dp).fillMaxWidth()
+                } else {
+                    Modifier.fillMaxWidth()
+                },
+                horizontalArrangement = if (isLandscape) Arrangement.SpaceEvenly else Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AppDestinations.entries.forEach { destination ->
+                    val selected = destination.tab == selectedTab
+                    Column(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(if (selected) Color(0xFFD7E4F5) else Color.Transparent)
-                            .padding(horizontal = 16.dp, vertical = 6.dp),
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onTabClick(destination.tab) }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Icon(
-                            imageVector = destination.icon,
-                            contentDescription = destination.label,
-                            tint = if (selected) Color(0xFF1E6DC5) else Color(0xFF5A5866),
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(if (selected) Color(0xFFD7E4F5) else Color.Transparent)
+                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                        ) {
+                            Icon(
+                                imageVector = destination.icon,
+                                contentDescription = destination.label,
+                                tint = if (selected) Color(0xFF1E6DC5) else Color(0xFF5A5866),
+                            )
+                        }
+                        Text(
+                            text = destination.label,
+                            color = Color(0xFF33313C),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                         )
                     }
-                    Text(
-                        text = destination.label,
-                        color = Color(0xFF33313C),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                    )
                 }
             }
         }
