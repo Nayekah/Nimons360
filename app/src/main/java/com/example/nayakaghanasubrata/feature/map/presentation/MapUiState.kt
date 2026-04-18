@@ -22,6 +22,7 @@ data class FamilyChip(
 data class MapUiState(
     val isLoading: Boolean = false,
     val locationPermissionGranted: Boolean = false,
+    val hasLocationFix: Boolean = false,
     val currentLat: Double = -6.8915,
     val currentLng: Double = 107.6107,
     val currentRotation: Float = 0f,

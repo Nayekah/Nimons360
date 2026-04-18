@@ -9,7 +9,6 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AnimationUtils
-import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
@@ -18,7 +17,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.nayakaghanasubrata.R
-import com.example.nayakaghanasubrata.core.session.SessionManager
 import com.example.nayakaghanasubrata.databinding.FragmentMapBinding
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
@@ -27,15 +25,12 @@ import com.google.android.gms.location.LocationResult
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.material.chip.Chip
+import com.google.android.gms.tasks.CancellationTokenSource
 import kotlinx.coroutines.launch
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
-import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.mylocation.GpsMyLocationProvider
-import org.osmdroid.views.overlay.mylocation.MyLocationNewOverlay
 import org.osmdroid.views.MapView
-import android.graphics.drawable.Drawable
 
 class MapFragment : Fragment() {
 
@@ -44,10 +39,15 @@ class MapFragment : Fragment() {
 
     private val viewModel: MapViewModel by viewModels()
     private lateinit var fusedLocationClient: FusedLocationProviderClient
-    private lateinit var sessionManager: SessionManager
-    private var hasCentered = false
+    private var locationCallback: LocationCallback? = null
+    private var hasCenteredOnUser = false
 
-    private val markerMap = mutableMapOf<Int, MemberMarkerOverlay>()
+    private val memberMarkerMap = mutableMapOf<Int, MemberMarkerOverlay>()
+    private var selfMarkerOverlay: MemberMarkerOverlay? = null
+
+    companion object {
+        private const val CURRENT_USER_MARKER_ID = -1
+    }
 
     private val locationPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -67,8 +67,7 @@ class MapFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        sessionManager = SessionManager(requireContext())
-        viewModel.initSession(sessionManager)
+        viewModel.initSession()
 
         setupOsmdroid()
         setupMap()
@@ -77,16 +76,13 @@ class MapFragment : Fragment() {
         observeUiState()
     }
 
-    override fun onStart() {
-        super.onStart()
-        viewModel.registerOrientationSensor()
-    }
-
     override fun onResume() {
         super.onResume()
         binding.mapView.onResume()
-        val userName = viewModel.currentUserName
-        viewModel.startSendingPresence(userName)
+        hasCenteredOnUser = false
+        recenterToCurrentLocation(viewModel.uiState.value)
+        viewModel.registerOrientationSensor()
+        viewModel.startSendingPresence()
     }
 
     override fun onPause() {
@@ -94,11 +90,18 @@ class MapFragment : Fragment() {
         binding.mapView.onPause()
         viewModel.unregisterOrientationSensor()
         viewModel.stopSendingPresence()
+        if (::fusedLocationClient.isInitialized) {
+            locationCallback?.let { callback ->
+                fusedLocationClient.removeLocationUpdates(callback)
+            }
+        }
     }
 
     override fun onDestroyView() {
         binding.mapView.overlays.clear()
-        markerMap.clear()
+        memberMarkerMap.clear()
+        selfMarkerOverlay = null
+        hasCenteredOnUser = false
         super.onDestroyView()
         _binding = null
     }
@@ -152,15 +155,36 @@ class MapFragment : Fragment() {
             .build()
 
         try {
+            locationCallback?.let { callback ->
+                fusedLocationClient.removeLocationUpdates(callback)
+            }
+
+            val callback = object : LocationCallback() {
+                override fun onLocationResult(result: LocationResult) {
+                    result.lastLocation?.let { loc ->
+                        viewModel.onLocationUpdated(loc.latitude, loc.longitude)
+                    }
+                }
+            }
+            locationCallback = callback
+
+            fusedLocationClient.lastLocation.addOnSuccessListener { loc ->
+                if (loc != null) {
+                    viewModel.onLocationUpdated(loc.latitude, loc.longitude)
+                } else {
+                    val cts = CancellationTokenSource()
+                    fusedLocationClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cts.token)
+                        .addOnSuccessListener { currentLoc ->
+                            if (currentLoc != null) {
+                                viewModel.onLocationUpdated(currentLoc.latitude, currentLoc.longitude)
+                            }
+                        }
+                }
+            }
+
             fusedLocationClient.requestLocationUpdates(
                 request,
-                object : LocationCallback() {
-                    override fun onLocationResult(result: LocationResult) {
-                        result.lastLocation?.let { loc ->
-                            viewModel.onLocationUpdated(loc.latitude, loc.longitude)
-                        }
-                    }
-                },
+                callback,
                 Looper.getMainLooper()
             )
         } catch (e: SecurityException) {
@@ -209,36 +233,22 @@ class MapFragment : Fragment() {
 
     private fun updateMarkers(state: MapUiState) {
         val binding = _binding ?: return
-        val mapView = _binding?.mapView ?: return
+        val mapView = binding.mapView
 
         if (!isAdded || view == null) return
-        if (!binding.mapView.isAttachedToWindow) return
 
         val overlays = mapView.overlays
 
-        val toRemove = markerMap.keys - state.memberMarkers.keys
+        val toRemove = memberMarkerMap.keys - state.memberMarkers.keys
         toRemove.forEach { uid ->
-            markerMap[uid]?.let { overlays.remove(it) }
-            markerMap.remove(uid)
+            memberMarkerMap[uid]?.let { overlays.remove(it) }
+            memberMarkerMap.remove(uid)
         }
 
         state.memberMarkers.values
             .filter { shouldShowMarker(it, state) }
             .forEach { member ->
-                val existing = markerMap[member.userId]
-                if (existing != null) {
-                    existing.position = GeoPoint(member.latitude, member.longitude)
-                    existing.icon = buildAvatarDrawable(member)
-                } else {
-                    val overlay = MemberMarkerOverlay(
-                        mapView = mapView,
-                        memberMarker = member,
-                        context = requireContext(),
-                        onClick = { viewModel.onMarkerTapped(it) }
-                    )
-                    overlays.add(overlay)
-                    markerMap[member.userId] = overlay
-                }
+                upsertMarker(mapView, member)
             }
 
         updateCurrentUserMarker(state, mapView)
@@ -254,15 +264,16 @@ class MapFragment : Fragment() {
 
     private fun updateCurrentUserMarker(state: MapUiState, mapView: MapView) {
         if (!isAdded || view == null) return
-        if (!binding.mapView.isAttachedToWindow) return
-
-        val ME_ID = -1
-        val overlays = mapView.overlays
+        if (!state.hasLocationFix) {
+            selfMarkerOverlay?.let { mapView.overlays.remove(it) }
+            selfMarkerOverlay = null
+            return
+        }
 
         val selfMarker = MemberMarker(
-            userId = ME_ID,
-            fullName = viewModel.currentUserName ?: "Me",
-            email = viewModel.currentUserEmail ?: "",
+            userId = CURRENT_USER_MARKER_ID,
+            fullName = viewModel.currentUserName,
+            email = viewModel.currentUserEmail,
             latitude = state.currentLat,
             longitude = state.currentLng,
             rotation = state.currentRotation,
@@ -272,19 +283,18 @@ class MapFragment : Fragment() {
             isCurrentUser = true
         )
 
-        val existing = markerMap[ME_ID]
-        if (existing != null) {
-            existing.position = GeoPoint(state.currentLat, state.currentLng)
-            existing.icon = buildAvatarDrawable(selfMarker)
-        } else {
-            val overlay = MemberMarkerOverlay(
-                mapView = mapView,
-                memberMarker = selfMarker,
-                context = requireContext(),
-                onClick = { viewModel.onMarkerTapped(it) }
-            )
-            overlays.add(overlay)
-            markerMap[ME_ID] = overlay
+        selfMarkerOverlay?.let { mapView.overlays.remove(it) }
+        val overlay = MemberMarkerOverlay(
+            mapView = mapView,
+            memberMarker = selfMarker,
+            context = requireContext(),
+            onClick = { viewModel.onMarkerTapped(it) }
+        )
+        mapView.overlays.add(overlay)
+        selfMarkerOverlay = overlay
+
+        if (state.hasLocationFix && !hasCenteredOnUser) {
+            recenterToCurrentLocation(state)
         }
     }
 
@@ -316,11 +326,27 @@ class MapFragment : Fragment() {
         binding.userInfoCard.visibility = View.GONE
     }
 
-    private fun buildAvatarDrawable(member: MemberMarker): Drawable {
-        return ContextCompat.getDrawable(
-            requireContext(),
-            org.osmdroid.library.R.drawable.marker_default
-        )!!
+    private fun upsertMarker(mapView: MapView, marker: MemberMarker) {
+        val overlays = mapView.overlays
+        memberMarkerMap[marker.userId]?.let { overlays.remove(it) }
+
+        val overlay = MemberMarkerOverlay(
+            mapView = mapView,
+            memberMarker = marker,
+            context = requireContext(),
+            onClick = { viewModel.onMarkerTapped(it) }
+        )
+        overlays.add(overlay)
+        memberMarkerMap[marker.userId] = overlay
+    }
+
+    private fun recenterToCurrentLocation(state: MapUiState) {
+        if (!state.hasLocationFix) return
+
+        val point = GeoPoint(state.currentLat, state.currentLng)
+        binding.mapView.controller.setZoom(17.0)
+        binding.mapView.controller.animateTo(point)
+        hasCenteredOnUser = true
     }
     
 

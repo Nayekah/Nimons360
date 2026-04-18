@@ -14,7 +14,6 @@ import android.os.BatteryManager
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.nayakaghanasubrata.core.network.ApiClientFactory
 import com.example.nayakaghanasubrata.core.session.SessionManager
 import com.example.nayakaghanasubrata.core.websocket.WebSocketManager
 import com.example.nayakaghanasubrata.core.websocket.WsUpdatePresencePayload
@@ -25,6 +24,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private const val TAG = "MapViewModel"
@@ -48,6 +48,7 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
 
     private var presenceJob: Job? = null
     private var staleCleanupJob: Job? = null
+    private var sessionInitialized = false
 
     var currentUserName: String = "Me"
     var currentUserEmail: String = ""
@@ -55,7 +56,6 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
 
     init {
         loadFamilyChips()
-        connectWebSocket()
         observePresenceUpdates()
         startStaleCleanup()
     }
@@ -65,7 +65,13 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
     }
 
     fun onLocationUpdated(lat: Double, lng: Double) {
-        _uiState.update { it.copy(currentLat = lat, currentLng = lng) }
+        _uiState.update {
+            it.copy(
+                currentLat = lat,
+                currentLng = lng,
+                hasLocationFix = true,
+            )
+        }
     }
 
     fun onFamilyChipSelected(familyId: Int) {
@@ -80,34 +86,45 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
         _uiState.update { it.copy(selectedMarker = null) }
     }
 
-    fun initSession(sessionManager: SessionManager) {
+    fun initSession() {
+        if (sessionInitialized) return
+        sessionInitialized = true
+
         viewModelScope.launch {
             currentUserName = sessionManager.getUserName() ?: "Me"
             currentUserEmail = sessionManager.getUserEmail() ?: ""
             token = sessionManager.getTokenOnce()
+            ensureWebSocketConnected()
         }
     }
 
-    fun startSendingPresence(userName: String) {
+    fun startSendingPresence() {
         presenceJob?.cancel()
         presenceJob = viewModelScope.launch {
-            while (true) {
+            while (isActive) {
                 val state = _uiState.value
                 val battery = readBatteryLevel()
                 val internet = readInternetStatus()
                 _uiState.update { it.copy(batteryLevel = battery.first, isCharging = battery.second, internetStatus = internet) }
 
-                wsManager.sendPresence(
-                    WsUpdatePresencePayload(
-                        name = userName,
-                        latitude = state.currentLat,
-                        longitude = state.currentLng,
-                        rotation = state.currentRotation,
-                        batteryLevel = battery.first,
-                        isCharging = battery.second,
-                        internetStatus = internet
+                if (!state.hasLocationFix) {
+                    delay(PRESENCE_INTERVAL_MS)
+                    continue
+                }
+
+                if (ensureWebSocketConnected()) {
+                    wsManager.sendPresence(
+                        WsUpdatePresencePayload(
+                            name = currentUserName.ifBlank { "Me" },
+                            latitude = state.currentLat,
+                            longitude = state.currentLng,
+                            rotation = state.currentRotation,
+                            batteryLevel = battery.first,
+                            isCharging = battery.second,
+                            internetStatus = internet
+                        )
                     )
-                )
+                }
                 delay(PRESENCE_INTERVAL_MS)
             }
         }
@@ -153,15 +170,16 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
         }
     }
 
-    private fun connectWebSocket() {
-        token?.let {
-            wsManager.connect(it)
-        }
-    }
-
     private fun observePresenceUpdates() {
         viewModelScope.launch {
             wsManager.presenceUpdates.collect { payload ->
+                if (
+                    payload.email.isNotBlank() &&
+                    currentUserEmail.isNotBlank() &&
+                    payload.email.equals(currentUserEmail, ignoreCase = true)
+                ) {
+                    return@collect
+                }
                 val marker = MemberMarker(
                     userId = payload.userId,
                     fullName = payload.fullName,
@@ -181,6 +199,18 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
                 }
             }
         }
+    }
+
+    private suspend fun ensureWebSocketConnected(): Boolean {
+        val resolvedToken = token ?: sessionManager.getTokenOnce()
+        if (resolvedToken.isNullOrBlank()) {
+            Log.w(TAG, "Skipping websocket connect: missing token")
+            return false
+        }
+
+        token = resolvedToken
+        wsManager.connect(resolvedToken)
+        return true
     }
 
     private fun startStaleCleanup() {
