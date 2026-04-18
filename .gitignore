@@ -10,6 +10,8 @@ captures/
 local.properties
 .android-env
 .codex
+deploy-phone.local.ps1
+deploy-phone.local.cmd
 *.md
 !README.md
 
