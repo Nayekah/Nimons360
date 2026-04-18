@@ -6,6 +6,7 @@ import android.view.View
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.viewinterop.AndroidViewBinding
 import androidx.core.widget.doAfterTextChanged
+import com.example.nayakaghanasubrata.R
 import com.example.nayakaghanasubrata.databinding.ViewAuthBinding
 
 @Composable
@@ -42,22 +43,27 @@ fun AuthScreen(
         }
 
         var isPasswordVisible = passwordInput.transformationMethod is HideReturnsTransformationMethod
-        passwordInput.transformationMethod = if (isPasswordVisible) {
-            HideReturnsTransformationMethod.getInstance()
-        } else {
-            PasswordTransformationMethod.getInstance()
-        }
-
-        passwordToggle.text = if (isPasswordVisible) "Hide" else "Show"
-        passwordToggle.setOnClickListener {
-            isPasswordVisible = !isPasswordVisible
+        fun applyPasswordVisibilityState() {
             passwordInput.transformationMethod = if (isPasswordVisible) {
                 HideReturnsTransformationMethod.getInstance()
             } else {
                 PasswordTransformationMethod.getInstance()
             }
+            passwordToggle.setImageResource(
+                if (isPasswordVisible) R.drawable.ic_visibility else R.drawable.ic_visibility_off,
+            )
+            passwordToggle.contentDescription = if (isPasswordVisible) {
+                "Hide password"
+            } else {
+                "Show password"
+            }
+        }
+        applyPasswordVisibilityState()
+
+        passwordToggle.setOnClickListener {
+            isPasswordVisible = !isPasswordVisible
+            applyPasswordVisibilityState()
             passwordInput.setSelection(passwordInput.text?.length ?: 0)
-            passwordToggle.text = if (isPasswordVisible) "Hide" else "Show"
         }
 
         signInButton.isEnabled = !loading
