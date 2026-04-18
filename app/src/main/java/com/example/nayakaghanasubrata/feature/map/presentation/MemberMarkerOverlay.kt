@@ -95,18 +95,16 @@ private class MemberAvatarDrawable(
         val cx = b.exactCenterX()
         val cy = b.exactCenterY() + 10f
 
-        if (isCurrentUser) {
-            canvas.save()
-            canvas.rotate(rotation, cx, cy)
-            val arrowPath = Path().apply {
-                moveTo(cx, cy - RADIUS - 18f)
-                lineTo(cx - 10f, cy - RADIUS - 2f)
-                lineTo(cx + 10f, cy - RADIUS - 2f)
-                close()
-            }
-            canvas.drawPath(arrowPath, arrowPaint)
-            canvas.restore()
+        canvas.save()
+        canvas.rotate(rotation, cx, cy)
+        val arrowPath = Path().apply {
+            moveTo(cx, cy - RADIUS - 18f)
+            lineTo(cx - 10f, cy - RADIUS - 2f)
+            lineTo(cx + 10f, cy - RADIUS - 2f)
+            close()
         }
+        canvas.drawPath(arrowPath, arrowPaint)
+        canvas.restore()
 
         canvas.drawCircle(cx, cy, RADIUS, circlePaint)
         canvas.drawCircle(cx, cy, RADIUS, strokePaint)

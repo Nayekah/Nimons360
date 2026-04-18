@@ -28,7 +28,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private const val TAG = "MapViewModel"
-private const val PRESENCE_INTERVAL_MS = 1000L
+private const val PRESENCE_INTERVAL_MS = 500L
 private const val STALE_THRESHOLD_MS = 5000L
 
 class MapViewModel(application: Application) : AndroidViewModel(application), SensorEventListener {
