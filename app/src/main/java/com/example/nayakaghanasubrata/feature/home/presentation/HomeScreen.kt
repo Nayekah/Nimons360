@@ -21,11 +21,16 @@ import com.example.nayakaghanasubrata.feature.family.presentation.HomeMyFamilyUi
 fun HomeScreen(
     myFamilies: List<HomeMyFamilyUiState>,
     discoverFamilies: List<HomeDiscoverFamilyUiState>,
+    isRefreshing: Boolean,
     onMyFamilyClick: (Int) -> Unit,
     onDiscoverFamilyClick: (Int) -> Unit,
+    onRefresh: () -> Unit,
 ) {
     AndroidViewBinding(ViewHomeBinding::inflate) {
         val inflater = LayoutInflater.from(root.context)
+
+        root.setOnRefreshListener(onRefresh)
+        root.isRefreshing = isRefreshing
 
         myFamiliesScroll.isVisible = myFamilies.isNotEmpty()
         myFamiliesEmptyText.isVisible = myFamilies.isEmpty()

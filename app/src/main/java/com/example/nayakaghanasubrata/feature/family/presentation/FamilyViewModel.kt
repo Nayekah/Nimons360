@@ -28,6 +28,8 @@ import kotlinx.coroutines.launch
 
 data class FamilyUiState(
     val loading: Boolean = false,
+    val homeRefreshing: Boolean = false,
+    val familiesRefreshing: Boolean = false,
     val createFamilyName: String = "",
     val selectedFamilyIconId: Int = FamilyIconCatalog.default.id,
     val createFamilyDialogVisible: Boolean = false,
@@ -381,6 +383,10 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun refreshHome(showLoading: Boolean = true) {
+        if (uiState.value.loading || uiState.value.homeRefreshing) {
+            return
+        }
+
         if (!isOnline()) {
             if (uiState.value.homeMyFamilies.isEmpty() && uiState.value.discoverFamilies.isEmpty()) {
                 setFeedback("No internet connection. Please reconnect and try again.")
@@ -389,8 +395,12 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         viewModelScope.launch {
-            if (showLoading) {
-                _uiState.update { it.copy(loading = true, feedbackMessage = null) }
+            _uiState.update {
+                if (showLoading) {
+                    it.copy(loading = true, homeRefreshing = false, feedbackMessage = null)
+                } else {
+                    it.copy(homeRefreshing = true, feedbackMessage = null)
+                }
             }
             runCatching {
                 val myFamilies = familyRepository.getMyFamilies()
@@ -401,6 +411,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update { state ->
                     state.copy(
                         loading = false,
+                        homeRefreshing = false,
                         homeLoadedOnce = true,
                         homeMyFamilies = myFamilies.map { it.toHomeMyFamilyUiState() },
                         discoverFamilies = discoverFamilies.map { it.toHomeDiscoverFamilyUiState() },
@@ -415,6 +426,10 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun refreshFamilies(showLoading: Boolean = true) {
+        if (uiState.value.loading || uiState.value.familiesRefreshing) {
+            return
+        }
+
         if (!isOnline()) {
             if (uiState.value.allFamilies.isEmpty() && uiState.value.myFamilies.isEmpty()) {
                 setFeedback("No internet connection. Please reconnect and try again.")
@@ -423,8 +438,12 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         viewModelScope.launch {
-            if (showLoading) {
-                _uiState.update { it.copy(loading = true, feedbackMessage = null) }
+            _uiState.update {
+                if (showLoading) {
+                    it.copy(loading = true, familiesRefreshing = false, feedbackMessage = null)
+                } else {
+                    it.copy(familiesRefreshing = true, feedbackMessage = null)
+                }
             }
             runCatching {
                 val allFamilies = familyRepository.getAllFamilies()
@@ -435,6 +454,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update { state ->
                     state.copy(
                         loading = false,
+                        familiesRefreshing = false,
                         homeMyFamilies = myFamilies.map { it.toHomeMyFamilyUiState() },
                         homeLoadedOnce = state.homeLoadedOnce || myFamilies.isNotEmpty() || state.discoverFamilies.isNotEmpty(),
                         familiesLoadedOnce = true,
@@ -526,6 +546,8 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update {
                     it.copy(
                         loading = false,
+                        homeRefreshing = false,
+                        familiesRefreshing = false,
                         createFamilyDialogVisible = false,
                         joinDialogVisible = false,
                         leaveDialogVisible = false,
@@ -538,6 +560,8 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.update {
                     it.copy(
                         loading = false,
+                        homeRefreshing = false,
+                        familiesRefreshing = false,
                         feedbackMessage = throwable.message ?: "Request failed",
                     )
                 }

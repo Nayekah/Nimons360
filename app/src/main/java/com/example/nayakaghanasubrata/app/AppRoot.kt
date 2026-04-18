@@ -303,8 +303,10 @@ private fun MainAppScreen(
                     AppScreen.HOME -> HomeScreen(
                         myFamilies = familyUiState.homeMyFamilies,
                         discoverFamilies = familyUiState.discoverFamilies,
+                        isRefreshing = familyUiState.homeRefreshing,
                         onMyFamilyClick = familyViewModel::openFamilyDetail,
                         onDiscoverFamilyClick = familyViewModel::openFamilyDetail,
+                        onRefresh = { familyViewModel.refreshHome(showLoading = false) },
                     )
                     AppScreen.MAP -> MapFragmentContainer()
                     AppScreen.FAMILIES -> FamiliesScreen(
@@ -313,10 +315,12 @@ private fun MainAppScreen(
                         appliedSearchQuery = familyUiState.appliedFamilySearchQuery,
                         allFamilies = familyUiState.visibleAllFamilies,
                         myFamilies = familyUiState.visibleMyFamilies,
+                        isRefreshing = familyUiState.familiesRefreshing,
                         onSearchQueryChanged = familyViewModel::onFamilySearchQueryChanged,
                         onFilterSelected = familyViewModel::onFamiliesFilterSelected,
                         onFamilySelected = familyViewModel::openFamilyDetail,
                         onTogglePin = familyViewModel::toggleFamilyPin,
+                        onRefresh = { familyViewModel.refreshFamilies(showLoading = false) },
                     )
                     AppScreen.PROFILE -> ProfileScreen(
                         name = uiState.user?.fullName.orEmpty(),

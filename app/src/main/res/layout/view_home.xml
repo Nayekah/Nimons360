@@ -1,95 +1,100 @@
 <?xml version="1.0" encoding="utf-8"?>
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/homeScrollRoot"
+<androidx.swiperefreshlayout.widget.SwipeRefreshLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_surface_light"
-    android:fillViewport="true"
-    android:scrollbars="none">
+    android:background="@drawable/bg_surface_light">
 
-    <LinearLayout
+    <ScrollView
+        android:id="@+id/homeScrollRoot"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingLeft="20dp"
-        android:paddingTop="24dp"
-        android:paddingRight="20dp"
-        android:paddingBottom="128dp">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="MY FAMILIES"
-            android:textColor="#5F5B6C"
-            android:textSize="13sp"
-            android:textStyle="bold" />
-
-        <HorizontalScrollView
-            android:id="@+id/myFamiliesScroll"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:clipToPadding="false"
-            android:overScrollMode="never"
-            android:paddingRight="8dp"
-            android:scrollbars="none">
-
-            <LinearLayout
-                android:id="@+id/myFamiliesContainer"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal" />
-        </HorizontalScrollView>
-
-        <TextView
-            android:id="@+id/myFamiliesEmptyText"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:background="@drawable/bg_home_section_group"
-            android:paddingLeft="18dp"
-            android:paddingTop="16dp"
-            android:paddingRight="18dp"
-            android:paddingBottom="16dp"
-            android:text="You haven't joined any families yet. Create one or explore new ones below."
-            android:textColor="#666373"
-            android:textSize="14sp"
-            android:visibility="gone" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
-            android:text="DISCOVER FAMILIES"
-            android:textColor="#5F5B6C"
-            android:textSize="13sp"
-            android:textStyle="bold" />
+        android:layout_height="match_parent"
+        android:fillViewport="true"
+        android:scrollbars="none">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="12dp"
-            android:background="@drawable/bg_home_section_group"
-            android:orientation="vertical">
-
-            <LinearLayout
-                android:id="@+id/discoverFamiliesContainer"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
+            android:orientation="vertical"
+            android:paddingLeft="20dp"
+            android:paddingTop="24dp"
+            android:paddingRight="20dp"
+            android:paddingBottom="128dp">
 
             <TextView
-                android:id="@+id/discoverFamiliesEmptyText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="MY FAMILIES"
+                android:textColor="#5F5B6C"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <HorizontalScrollView
+                android:id="@+id/myFamiliesScroll"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:clipToPadding="false"
+                android:overScrollMode="never"
+                android:paddingRight="8dp"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/myFamiliesContainer"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
+
+            <TextView
+                android:id="@+id/myFamiliesEmptyText"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_home_section_group"
                 android:paddingLeft="18dp"
-                android:paddingTop="18dp"
+                android:paddingTop="16dp"
                 android:paddingRight="18dp"
-                android:paddingBottom="18dp"
-                android:text="No families to discover right now. Check back in a bit."
+                android:paddingBottom="16dp"
+                android:text="You haven't joined any families yet. Create one or explore new ones below."
                 android:textColor="#666373"
                 android:textSize="14sp"
                 android:visibility="gone" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="28dp"
+                android:text="DISCOVER FAMILIES"
+                android:textColor="#5F5B6C"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_home_section_group"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:id="@+id/discoverFamiliesContainer"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+
+                <TextView
+                    android:id="@+id/discoverFamiliesEmptyText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingLeft="18dp"
+                    android:paddingTop="18dp"
+                    android:paddingRight="18dp"
+                    android:paddingBottom="18dp"
+                    android:text="No families to discover right now. Check back in a bit."
+                    android:textColor="#666373"
+                    android:textSize="14sp"
+                    android:visibility="gone" />
+            </LinearLayout>
         </LinearLayout>
-    </LinearLayout>
-</ScrollView>
+    </ScrollView>
+</androidx.swiperefreshlayout.widget.SwipeRefreshLayout>

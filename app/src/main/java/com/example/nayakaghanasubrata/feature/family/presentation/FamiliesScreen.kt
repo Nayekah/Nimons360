@@ -18,6 +18,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.ExperimentalMaterialApi
+import androidx.compose.material.pullrefresh.PullRefreshIndicator
+import androidx.compose.material.pullrefresh.pullRefresh
+import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -39,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.nayakaghanasubrata.R
 
+@OptIn(ExperimentalMaterialApi::class)
 @Composable
 fun FamiliesScreen(
     selectedFilter: FamiliesFilter,
@@ -46,10 +51,12 @@ fun FamiliesScreen(
     appliedSearchQuery: String,
     allFamilies: List<FamilyListItemUiState>,
     myFamilies: List<FamilyListItemUiState>,
+    isRefreshing: Boolean,
     onSearchQueryChanged: (String) -> Unit,
     onFilterSelected: (FamiliesFilter) -> Unit,
     onFamilySelected: (Int) -> Unit,
     onTogglePin: (Int) -> Unit,
+    onRefresh: () -> Unit,
 ) {
     val currentFamilies = if (selectedFilter == FamiliesFilter.ALL) allFamilies else myFamilies
     val pinnedFamilies = currentFamilies.filter { it.isPinned }
@@ -58,102 +65,116 @@ fun FamiliesScreen(
     val unpinnedPageSize = 8
     val visibleOtherFamilies = otherFamilies.take(unpinnedPage * unpinnedPageSize)
     val canLoadMore = otherFamilies.size > visibleOtherFamilies.size
+    val pullRefreshState = rememberPullRefreshState(refreshing = isRefreshing, onRefresh = onRefresh)
 
-    LazyColumn(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF4F3F8)),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+            .background(Color(0xFFF4F3F8))
+            .pullRefresh(pullRefreshState),
     ) {
-        item {
-            Column {
-                TextField(
-                    value = searchQuery,
-                    onValueChange = onSearchQueryChanged,
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    placeholder = { Text("Search families...") },
-                    leadingIcon = {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_search),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    shape = RoundedCornerShape(24.dp),
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color(0xFFEDEAF3),
-                        unfocusedContainerColor = Color(0xFFEDEAF3),
-                        disabledContainerColor = Color(0xFFEDEAF3),
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                    ),
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FamiliesFilterPill(
-                        label = "All",
-                        selected = selectedFilter == FamiliesFilter.ALL,
-                        onClick = { onFilterSelected(FamiliesFilter.ALL) },
-                    )
-                    FamiliesFilterPill(
-                        label = "My Families",
-                        selected = selectedFilter == FamiliesFilter.MY,
-                        onClick = { onFilterSelected(FamiliesFilter.MY) },
-                    )
-                }
-            }
-        }
-
-        if (currentFamilies.isEmpty()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
             item {
-                EmptyFamiliesState(buildFamiliesEmptyMessage(selectedFilter, appliedSearchQuery))
-            }
-        } else {
-            if (pinnedFamilies.isNotEmpty()) {
-                item {
-                    FamiliesSectionHeader(
-                        title = "Pinned",
-                        caption = "Your quick-access families",
-                        count = pinnedFamilies.size,
+                Column {
+                    TextField(
+                        value = searchQuery,
+                        onValueChange = onSearchQueryChanged,
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        placeholder = { Text("Search families...") },
+                        leadingIcon = {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_search),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        },
+                        shape = RoundedCornerShape(24.dp),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color(0xFFEDEAF3),
+                            unfocusedContainerColor = Color(0xFFEDEAF3),
+                            disabledContainerColor = Color(0xFFEDEAF3),
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                        ),
                     )
-                }
-                items(items = pinnedFamilies, key = { family -> "pinned-${family.id}" }) { family ->
-                    FamilyRow(
-                        family = family,
-                        onFamilySelected = { onFamilySelected(family.id) },
-                        onTogglePin = { onTogglePin(family.id) },
-                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        FamiliesFilterPill(
+                            label = "All",
+                            selected = selectedFilter == FamiliesFilter.ALL,
+                            onClick = { onFilterSelected(FamiliesFilter.ALL) },
+                        )
+                        FamiliesFilterPill(
+                            label = "My Families",
+                            selected = selectedFilter == FamiliesFilter.MY,
+                            onClick = { onFilterSelected(FamiliesFilter.MY) },
+                        )
+                    }
                 }
             }
 
-            if (visibleOtherFamilies.isNotEmpty()) {
+            if (currentFamilies.isEmpty()) {
                 item {
-                    FamiliesSectionHeader(
-                        title = if (selectedFilter == FamiliesFilter.ALL) "All Families" else "My Families",
-                        caption = if (selectedFilter == FamiliesFilter.ALL) {
-                            "Browse the wider family network"
-                        } else {
-                            "Everything else you're part of"
-                        },
-                        count = otherFamilies.size,
-                    )
+                    EmptyFamiliesState(buildFamiliesEmptyMessage(selectedFilter, appliedSearchQuery))
                 }
-                items(items = visibleOtherFamilies, key = { family -> "other-${family.id}" }) { family ->
-                    FamilyRow(
-                        family = family,
-                        onFamilySelected = { onFamilySelected(family.id) },
-                        onTogglePin = { onTogglePin(family.id) },
-                    )
-                }
-                if (canLoadMore) {
+            } else {
+                if (pinnedFamilies.isNotEmpty()) {
                     item {
-                        LoadMoreFamiliesButton(onClick = { unpinnedPage += 1 })
+                        FamiliesSectionHeader(
+                            title = "Pinned",
+                            caption = "Your quick-access families",
+                            count = pinnedFamilies.size,
+                        )
+                    }
+                    items(items = pinnedFamilies, key = { family -> "pinned-${family.id}" }) { family ->
+                        FamilyRow(
+                            family = family,
+                            onFamilySelected = { onFamilySelected(family.id) },
+                            onTogglePin = { onTogglePin(family.id) },
+                        )
+                    }
+                }
+
+                if (visibleOtherFamilies.isNotEmpty()) {
+                    item {
+                        FamiliesSectionHeader(
+                            title = if (selectedFilter == FamiliesFilter.ALL) "All Families" else "My Families",
+                            caption = if (selectedFilter == FamiliesFilter.ALL) {
+                                "Browse the wider family network"
+                            } else {
+                                "Everything else you're part of"
+                            },
+                            count = otherFamilies.size,
+                        )
+                    }
+                    items(items = visibleOtherFamilies, key = { family -> "other-${family.id}" }) { family ->
+                        FamilyRow(
+                            family = family,
+                            onFamilySelected = { onFamilySelected(family.id) },
+                            onTogglePin = { onTogglePin(family.id) },
+                        )
+                    }
+                    if (canLoadMore) {
+                        item {
+                            LoadMoreFamiliesButton(onClick = { unpinnedPage += 1 })
+                        }
                     }
                 }
             }
         }
+
+        PullRefreshIndicator(
+            refreshing = isRefreshing,
+            state = pullRefreshState,
+            modifier = Modifier.align(Alignment.TopCenter),
+            backgroundColor = Color.White,
+            contentColor = Color(0xFF2A78CF),
+        )
     }
 }
 
