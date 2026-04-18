@@ -30,6 +30,7 @@ data class MapUiState(
     val isCharging: Boolean = false,
     val internetStatus: String = "wifi",
     val memberMarkers: Map<Int, MemberMarker> = emptyMap(),
+    val memberFamilyIds: Map<Int, Set<Int>> = emptyMap(),
     val familyChips: List<FamilyChip> = listOf(FamilyChip(0, "All Families")),
     val selectedFamilyId: Int = 0,
     val selectedMarker: MemberMarker? = null,
