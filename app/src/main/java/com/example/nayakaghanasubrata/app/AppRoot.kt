@@ -64,6 +64,12 @@ import com.example.nayakaghanasubrata.feature.family.presentation.FamilyUiState
 import com.example.nayakaghanasubrata.feature.family.presentation.FamilyViewModel
 import com.example.nayakaghanasubrata.feature.home.presentation.HomeScreen
 import com.example.nayakaghanasubrata.feature.profile.presentation.ProfileScreen
+import android.view.View
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.fragment.app.FragmentContainerView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.ui.platform.LocalContext
+import com.example.nayakaghanasubrata.feature.map.presentation.MapFragment
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -300,7 +306,7 @@ private fun MainAppScreen(
                         onMyFamilyClick = familyViewModel::openFamilyDetail,
                         onDiscoverFamilyClick = familyViewModel::openFamilyDetail,
                     )
-                    AppScreen.MAP -> PlaceholderScreen("Map screen")
+                    AppScreen.MAP -> MapFragmentContainer()
                     AppScreen.FAMILIES -> FamiliesScreen(
                         selectedFilter = familyUiState.familiesFilter,
                         searchQuery = familyUiState.familySearchQuery,
@@ -484,4 +490,26 @@ private fun PlaceholderScreen(label: String) {
             textAlign = TextAlign.Center,
         )
     }
+}
+
+@Composable
+fun MapFragmentContainer() {
+    val context = LocalContext.current
+    val fragmentManager = (context as AppCompatActivity).supportFragmentManager
+    val containerId = remember { View.generateViewId() }
+
+    AndroidView(
+        factory = {
+            FragmentContainerView(it).apply {
+                id = containerId
+
+                if (fragmentManager.findFragmentById(containerId) == null) {
+                    fragmentManager.beginTransaction()
+                        .replace(containerId, MapFragment())
+                        .commit()
+                }
+            }
+        },
+        modifier = Modifier.fillMaxSize()
+    )
 }

@@ -7,4 +7,21 @@
     <color name="teal_700">#FF018786</color>
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
+
+    <!-- Map Colors -->
+    <color name="map_background">#E8EEF4</color>
+    <color name="text_primary">#1A1A2E</color>
+    <color name="text_secondary">#9E9E9E</color>
+    <color name="divider">#F0F0F0</color>
+    <color name="chip_selected_bg">#2979FF</color>
+    <color name="chip_default_bg">#FFFFFF</color>
+    <color name="battery_green">#4CAF50</color>
+    <color name="location_red">#F44336</color>
+    <color name="network_blue">#2196F3</color>
+    <color name="avatar_blue">#2979FF</color>
+    <color name="marker_green">#4CAF50</color>
+    <color name="marker_red">#F44336</color>
+    <color name="marker_orange">#FF9800</color>
+    <color name="marker_purple">#9C27B0</color>
+    <color name="marker_cyan">#00BCD4</color>
 </resources>

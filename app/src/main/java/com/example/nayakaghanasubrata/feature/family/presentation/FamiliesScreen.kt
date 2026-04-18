@@ -18,13 +18,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -68,26 +68,39 @@ fun FamiliesScreen(
     ) {
         item {
             Column {
-                Spacer(modifier = Modifier.height(16.dp))
-                OutlinedTextField(
+                TextField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChanged,
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    placeholder = { Text("Search families by name") },
-                    shape = RoundedCornerShape(16.dp),
+                    placeholder = { Text("Search families...") },
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_search),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    shape = RoundedCornerShape(24.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color(0xFFEDEAF3),
+                        unfocusedContainerColor = Color(0xFFEDEAF3),
+                        disabledContainerColor = Color(0xFFEDEAF3),
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    ),
                 )
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilterChip(
+                    FamiliesFilterPill(
+                        label = "All",
                         selected = selectedFilter == FamiliesFilter.ALL,
                         onClick = { onFilterSelected(FamiliesFilter.ALL) },
-                        label = { Text("All Families") },
                     )
-                    FilterChip(
+                    FamiliesFilterPill(
+                        label = "My Families",
                         selected = selectedFilter == FamiliesFilter.MY,
                         onClick = { onFilterSelected(FamiliesFilter.MY) },
-                        label = { Text("My Families") },
                     )
                 }
             }
@@ -106,10 +119,7 @@ fun FamiliesScreen(
                         count = pinnedFamilies.size,
                     )
                 }
-                items(
-                    items = pinnedFamilies,
-                    key = { family -> "pinned-${family.id}" },
-                ) { family ->
+                items(items = pinnedFamilies, key = { family -> "pinned-${family.id}" }) { family ->
                     FamilyRow(
                         family = family,
                         onFamilySelected = { onFamilySelected(family.id) },
@@ -121,7 +131,7 @@ fun FamiliesScreen(
             if (visibleOtherFamilies.isNotEmpty()) {
                 item {
                     FamiliesSectionHeader(
-                        title = if (selectedFilter == FamiliesFilter.ALL) "All Families" else "More Families",
+                        title = if (selectedFilter == FamiliesFilter.ALL) "All Families" else "My Families",
                         caption = if (selectedFilter == FamiliesFilter.ALL) {
                             "Browse the wider family network"
                         } else {
@@ -130,10 +140,7 @@ fun FamiliesScreen(
                         count = otherFamilies.size,
                     )
                 }
-                items(
-                    items = visibleOtherFamilies,
-                    key = { family -> "other-${family.id}" },
-                ) { family ->
+                items(items = visibleOtherFamilies, key = { family -> "other-${family.id}" }) { family ->
                     FamilyRow(
                         family = family,
                         onFamilySelected = { onFamilySelected(family.id) },
@@ -248,6 +255,31 @@ private fun FamilyRow(
 }
 
 @Composable
+private fun FamiliesFilterPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+        border = if (selected) {
+            null
+        } else {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.24f))
+        },
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+@Composable
 private fun EmptyFamiliesState(message: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -285,7 +317,6 @@ private fun LoadMoreFamiliesButton(onClick: () -> Unit) {
         }
     }
 }
-
 private fun buildFamiliesEmptyMessage(
     selectedFilter: FamiliesFilter,
     appliedSearchQuery: String,
