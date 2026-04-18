@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import java.time.Instant
 
 private val Context.legacySessionDataStore by preferencesDataStore(name = "session")
 
@@ -52,6 +53,43 @@ class SessionManager(private val context: Context) {
         }
     }
 
+    suspend fun saveSession(token: String, expiresAt: String) {
+        encryptedPreferences.edit {
+            putString(TOKEN_KEY, token)
+            putString(EXPIRES_AT_KEY, expiresAt)
+        }
+    }
+
+    suspend fun saveTokenExpiresAt(expiresAt: String) {
+        encryptedPreferences.edit {
+            putString(EXPIRES_AT_KEY, expiresAt)
+        }
+    }
+
+    suspend fun getTokenExpiresAtOnce(): String? = readString(EXPIRES_AT_KEY)
+
+    suspend fun isSessionExpiredNow(bufferSeconds: Long = 30L): Boolean {
+        val token = getTokenOnce()
+        val expiresAt = getTokenExpiresAtOnce()
+
+        if (token.isNullOrBlank() || expiresAt.isNullOrBlank()) {
+            return true
+        }
+
+        return isExpired(expiresAt, bufferSeconds)
+    }
+
+    suspend fun getValidTokenOrNull(bufferSeconds: Long = 30L): String? {
+        val token = getTokenOnce()
+        val expiresAt = getTokenExpiresAtOnce()
+
+        if (token.isNullOrBlank() || expiresAt.isNullOrBlank()) {
+            return null
+        }
+
+        return if (isExpired(expiresAt, bufferSeconds)) null else token
+    }
+
     suspend fun saveUserData(
         name: String,
         email: String,
@@ -71,6 +109,7 @@ class SessionManager(private val context: Context) {
     suspend fun clearSession() {
         encryptedPreferences.edit {
             remove(TOKEN_KEY)
+            remove(EXPIRES_AT_KEY)
             remove(USER_NAME_KEY)
             remove(USER_EMAIL_KEY)
             remove(USER_NIM_KEY)
@@ -78,6 +117,14 @@ class SessionManager(private val context: Context) {
     }
 
     private fun readString(key: String): String? = encryptedPreferences.getString(key, null)
+
+    private fun isExpired(expiresAt: String, bufferSeconds: Long): Boolean {
+        return runCatching {
+            val expiresAtInstant = Instant.parse(expiresAt)
+            val threshold = Instant.now().plusSeconds(bufferSeconds)
+            !threshold.isBefore(expiresAtInstant)
+        }.getOrDefault(true)
+    }
 
     private suspend fun migrateLegacySessionIfNeeded() {
         if (encryptedPreferences.getBoolean(MIGRATION_COMPLETE_KEY, false)) {
@@ -105,7 +152,7 @@ class SessionManager(private val context: Context) {
         }
 
         if (legacyPreferences.asMap().isNotEmpty()) {
-            appContext.legacySessionDataStore.edit { preferences ->
+            appContext.legacySessionDataStore.edit { preferences: androidx.datastore.preferences.core.MutablePreferences ->
                 preferences.remove(LEGACY_TOKEN_KEY)
                 preferences.remove(LEGACY_USER_NAME_KEY)
                 preferences.remove(LEGACY_USER_EMAIL_KEY)
@@ -141,6 +188,7 @@ class SessionManager(private val context: Context) {
         private const val TAG = "SessionManager"
         private const val PREFERENCES_NAME = "secure_session"
         private const val TOKEN_KEY = "token"
+        private const val EXPIRES_AT_KEY = "expires_at"
         private const val USER_NAME_KEY = "user_name"
         private const val USER_EMAIL_KEY = "user_email"
         private const val USER_NIM_KEY = "user_nim"
