@@ -18,6 +18,7 @@ import com.example.nayakaghanasubrata.core.session.SessionManager
 import com.example.nayakaghanasubrata.core.websocket.WebSocketManager
 import com.example.nayakaghanasubrata.core.websocket.WsUpdatePresencePayload
 import com.example.nayakaghanasubrata.feature.family.data.FamilyRepository
+import com.example.nayakaghanasubrata.feature.map.data.local.FavoriteLocationRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,7 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
     private val sessionManager = SessionManager(context)
     private val wsManager = WebSocketManager.getInstance()
     private val familyRepository = FamilyRepository(sessionManager)
+    private val favoriteLocationRepository = FavoriteLocationRepository(context)
 
     private val _uiState = MutableStateFlow(MapUiState())
     val uiState: StateFlow<MapUiState> = _uiState.asStateFlow()
@@ -56,6 +58,7 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
 
     init {
         loadFamilyChips()
+        loadFavoriteLocations()
         observePresenceUpdates()
         startStaleCleanup()
     }
@@ -95,6 +98,65 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
 
     fun onDismissMarkerInfo() {
         _uiState.update { it.copy(selectedMarker = null) }
+    }
+
+    fun addFavoriteLocation(
+        criteria: String,
+        name: String,
+        description: String,
+        latitude: Double,
+        longitude: Double,
+    ) {
+        viewModelScope.launch {
+            try {
+                favoriteLocationRepository.insert(
+                    criteria = criteria,
+                    name = name,
+                    description = description,
+                    latitude = latitude,
+                    longitude = longitude,
+                )
+                loadFavoriteLocations()
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to insert favorite location", e)
+            }
+        }
+    }
+
+    fun updateFavoriteLocation(
+        id: Long,
+        criteria: String,
+        name: String,
+        description: String,
+        latitude: Double,
+        longitude: Double,
+    ) {
+        viewModelScope.launch {
+            try {
+                favoriteLocationRepository.update(
+                    id = id,
+                    criteria = criteria,
+                    name = name,
+                    description = description,
+                    latitude = latitude,
+                    longitude = longitude,
+                )
+                loadFavoriteLocations()
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to update favorite location", e)
+            }
+        }
+    }
+
+    fun removeFavoriteLocation(id: Long) {
+        viewModelScope.launch {
+            try {
+                favoriteLocationRepository.deleteById(id)
+                loadFavoriteLocations()
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to delete favorite location", e)
+            }
+        }
     }
 
     fun initSession() {
@@ -193,6 +255,26 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to load family chips", e)
+            }
+        }
+    }
+
+    private fun loadFavoriteLocations() {
+        viewModelScope.launch {
+            try {
+                val favorites = favoriteLocationRepository.getAll().map { entity ->
+                    FavoriteLocation(
+                        id = entity.id,
+                        criteria = entity.criteria,
+                        name = entity.name,
+                        description = entity.description,
+                        latitude = entity.latitude,
+                        longitude = entity.longitude,
+                    )
+                }
+                _uiState.update { it.copy(favoriteLocations = favorites) }
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to load favorite locations", e)
             }
         }
     }

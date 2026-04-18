@@ -281,7 +281,7 @@ private fun MainAppScreen(
             }
         },
         floatingActionButton = {
-            if (isMainTabScreen) {
+            if (isMainTabScreen && uiState.screen != AppScreen.MAP) {
                 FloatingActionButton(
                     onClick = appViewModel::openCreateFamily,
                     modifier = Modifier
