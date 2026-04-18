@@ -28,7 +28,7 @@ class ProfileRepository(sessionManager: SessionManager) {
         try {
             return block()
         } catch (e: HttpException) {
-            if (e.code() == 409 || e.code() == 401) {
+            if (e.code() == 401) {
                 sessionManager.clearSession()
                 throw SessionExpiredException()
             }

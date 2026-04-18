@@ -1,5 +1,6 @@
 package com.example.nayakaghanasubrata.feature.family.presentation
 
+import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -20,6 +21,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -30,7 +33,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -191,6 +197,9 @@ private fun FamilyInfoPanel(
     family: FamilyDetailDto,
     onOpenJoinDialog: () -> Unit,
 ) {
+    val clipboardManager = LocalClipboardManager.current
+    val context = LocalContext.current
+
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
@@ -198,6 +207,8 @@ private fun FamilyInfoPanel(
         border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
     ) {
         if (family.isMember && !family.familyCode.isNullOrBlank()) {
+            val familyCode = family.familyCode
+
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -218,12 +229,26 @@ private fun FamilyInfoPanel(
                         color = Color(0xFF1E1D26),
                     )
                 }
-                Text(
-                    text = "Share with someone you trust",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF7A7787),
-                    textAlign = TextAlign.End,
-                )
+                Column(horizontalAlignment = Alignment.End) {
+                    IconButton(
+                        onClick = {
+                            clipboardManager.setText(AnnotatedString(familyCode))
+                            Toast.makeText(context, "Invite code copied", Toast.LENGTH_SHORT).show()
+                        },
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_copy),
+                            contentDescription = "Copy invite code",
+                            tint = Color(0xFF2A78CF),
+                        )
+                    }
+                    Text(
+                        text = "Share with someone you trust",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color(0xFF7A7787),
+                        textAlign = TextAlign.End,
+                    )
+                }
             }
         } else {
             Column(
