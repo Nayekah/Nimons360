@@ -1,11 +1,17 @@
 package com.example.nayakaghanasubrata.core.session
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import java.time.Instant
 import java.time.format.DateTimeParseException
@@ -14,31 +20,53 @@ private val Context.dataStore by preferencesDataStore(name = "session")
 
 class SessionManager(private val context: Context) {
 
-    private val tokenKey = stringPreferencesKey("token")
+    private val appContext = context.applicationContext
+
+    private val securePrefs: SharedPreferences by lazy {
+        val masterKey = MasterKey.Builder(appContext)
+            .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+            .build()
+
+        EncryptedSharedPreferences.create(
+            appContext,
+            SECURE_PREFS_FILE,
+            masterKey,
+            EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+            EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM,
+        )
+    }
+
     private val userNameKey = stringPreferencesKey("user_name")
     private val userEmailKey = stringPreferencesKey("user_email")
     private val userNimKey = stringPreferencesKey("user_nim")
 
-    private val tokenExpiresAtKey = stringPreferencesKey("expires_at")
+    val tokenFlow: Flow<String?> = callbackFlow {
+        trySend(getSecureToken())
 
-    val tokenFlow: Flow<String?> = context.dataStore.data.map { prefs -> prefs[tokenKey] }
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == SECURE_TOKEN_KEY) {
+                trySend(getSecureToken())
+            }
+        }
 
-    suspend fun getTokenOnce(): String? = tokenFlow.first()
+        securePrefs.registerOnSharedPreferenceChangeListener(listener)
+        awaitClose { securePrefs.unregisterOnSharedPreferenceChangeListener(listener) }
+    }.distinctUntilChanged()
+
+    suspend fun getTokenOnce(): String? {
+        return getSecureToken()
+    }
 
     suspend fun saveToken(token: String) {
-        context.dataStore.edit { prefs ->
-            prefs[tokenKey] = token
-        }
+        securePrefs.edit().putString(SECURE_TOKEN_KEY, token).apply()
     }
 
     suspend fun saveTokenExpiresAt(expiresAt: String) {
-        context.dataStore.edit { prefs ->
-            prefs[tokenExpiresAtKey] = expiresAt
-        }
+        securePrefs.edit().putString(SECURE_EXPIRES_AT_KEY, expiresAt).apply()
     }
 
     suspend fun getTokenExpiresAtOnce(): String? {
-        return context.dataStore.data.map { it[tokenExpiresAtKey] }.first()
+        return getSecureExpiresAt()
     }
 
     suspend fun isSessionExpiredNow(bufferSeconds: Long = 30L): Boolean {
@@ -88,14 +116,21 @@ class SessionManager(private val context: Context) {
     }
 
     suspend fun clearSession() {
+        securePrefs.edit()
+            .remove(SECURE_TOKEN_KEY)
+            .remove(SECURE_EXPIRES_AT_KEY)
+            .apply()
+
         context.dataStore.edit { prefs ->
-            prefs.remove(tokenKey)
-            prefs.remove(tokenExpiresAtKey)
             prefs.remove(userNameKey)
             prefs.remove(userEmailKey)
             prefs.remove(userNimKey)
         }
     }
+
+    private fun getSecureToken(): String? = securePrefs.getString(SECURE_TOKEN_KEY, null)
+
+    private fun getSecureExpiresAt(): String? = securePrefs.getString(SECURE_EXPIRES_AT_KEY, null)
 
     private fun isExpired(expiresAt: String, bufferSeconds: Long): Boolean {
         return try {
@@ -105,5 +140,11 @@ class SessionManager(private val context: Context) {
         } catch (_: DateTimeParseException) {
             true
         }
+    }
+
+    companion object {
+        private const val SECURE_PREFS_FILE = "secure_session"
+        private const val SECURE_TOKEN_KEY = "token"
+        private const val SECURE_EXPIRES_AT_KEY = "expires_at"
     }
 }
