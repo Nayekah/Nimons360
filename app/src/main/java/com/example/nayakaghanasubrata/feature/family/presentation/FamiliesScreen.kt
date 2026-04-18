@@ -16,14 +16,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
@@ -60,40 +61,39 @@ fun FamiliesScreen(
     ) {
         item {
             Column {
-                Text(
-                    text = "Families",
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = buildFamiliesSummary(
-                        selectedFilter = selectedFilter,
-                        appliedSearchQuery = appliedSearchQuery,
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                OutlinedTextField(
+                TextField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChanged,
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
-                    placeholder = { Text("Search families by name") },
+                    placeholder = { Text("Search families...") },
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_search),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    shape = RoundedCornerShape(24.dp),
+                    colors = TextFieldDefaults.colors(
+                        focusedContainerColor = Color(0xFFEDEAF3),
+                        unfocusedContainerColor = Color(0xFFEDEAF3),
+                        disabledContainerColor = Color(0xFFEDEAF3),
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                    ),
                 )
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilterChip(
+                    FamiliesFilterPill(
+                        label = "All",
                         selected = selectedFilter == FamiliesFilter.ALL,
                         onClick = { onFilterSelected(FamiliesFilter.ALL) },
-                        label = { Text("All Families") },
                     )
-                    FilterChip(
+                    FamiliesFilterPill(
+                        label = "My Families",
                         selected = selectedFilter == FamiliesFilter.MY,
                         onClick = { onFilterSelected(FamiliesFilter.MY) },
-                        label = { Text("My Families") },
                     )
                 }
             }
@@ -111,11 +111,7 @@ fun FamiliesScreen(
         } else {
             if (pinnedFamilies.isNotEmpty()) {
                 item {
-                    FamiliesSectionHeader(
-                        title = "Pinned",
-                        caption = "Your quick-access families",
-                        count = pinnedFamilies.size,
-                    )
+                    FamiliesSectionHeader(title = "Pinned")
                 }
                 item {
                     FamiliesGroup(
@@ -129,13 +125,7 @@ fun FamiliesScreen(
             if (otherFamilies.isNotEmpty()) {
                 item {
                     FamiliesSectionHeader(
-                        title = if (selectedFilter == FamiliesFilter.ALL) "All Families" else "More Families",
-                        caption = if (selectedFilter == FamiliesFilter.ALL) {
-                            "Browse the wider family network"
-                        } else {
-                            "Everything else you're part of"
-                        },
-                        count = otherFamilies.size,
+                        title = if (selectedFilter == FamiliesFilter.ALL) "All Families" else "My Families",
                     )
                 }
                 item {
@@ -153,33 +143,13 @@ fun FamiliesScreen(
 @Composable
 private fun FamiliesSectionHeader(
     title: String,
-    caption: String,
-    count: Int,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Bottom,
-    ) {
-        Column {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = caption,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Text(
-            text = count.toString(),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
-        )
-    }
+    Text(
+        text = title.uppercase(),
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable
@@ -194,7 +164,7 @@ private fun FamiliesGroup(
         color = MaterialTheme.colorScheme.surface,
         tonalElevation = 1.dp,
         shadowElevation = 0.dp,
-        border = androidx.compose.foundation.BorderStroke(
+        border = BorderStroke(
             width = 1.dp,
             color = MaterialTheme.colorScheme.outline.copy(alpha = 0.14f),
         ),
@@ -266,9 +236,38 @@ private fun FamilyRow(
                     if (family.isPinned) R.drawable.ic_family_pin_filled else R.drawable.ic_family_pin_outline,
                 ),
                 contentDescription = if (family.isPinned) "Unpin family" else "Pin family",
-                tint = MaterialTheme.colorScheme.primary,
+                tint = if (family.isPinned) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                },
             )
         }
+    }
+}
+
+@Composable
+private fun FamiliesFilterPill(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+        border = if (selected) {
+            null
+        } else {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.24f))
+        },
+    ) {
+        Text(
+            text = label,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 9.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface,
+        )
     }
 }
 
@@ -285,18 +284,6 @@ private fun EmptyFamiliesState(message: String) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-private fun buildFamiliesSummary(
-    selectedFilter: FamiliesFilter,
-    appliedSearchQuery: String,
-): String {
-    val trimmedQuery = appliedSearchQuery.trim()
-    return when {
-        trimmedQuery.isNotBlank() -> "Showing families that match \"$trimmedQuery\"."
-        selectedFilter == FamiliesFilter.ALL -> "Find a family you'd like to be part of."
-        else -> "The families you're already part of."
     }
 }
 
