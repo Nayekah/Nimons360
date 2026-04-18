@@ -2,6 +2,7 @@ package com.example.nayakaghanasubrata.core.websocket
 
 import android.util.Log
 import com.google.gson.Gson
+import com.google.gson.JsonParser
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import okhttp3.OkHttpClient
@@ -20,6 +21,9 @@ class WebSocketManager private constructor() {
     private val gson = Gson()
     private var webSocket: WebSocket? = null
 
+    @Volatile
+    private var isOpen: Boolean = false
+
     private val _presenceUpdates = MutableSharedFlow<WsMemberPresencePayload>(extraBufferCapacity = 64)
     val presenceUpdates = _presenceUpdates.asSharedFlow()
 
@@ -29,53 +33,81 @@ class WebSocketManager private constructor() {
         .build()
 
     fun connect(token: String) {
-        if (webSocket != null) return      
+        if (webSocket != null && isOpen) return
+        if (webSocket != null && !isOpen) {
+            webSocket?.cancel()
+            webSocket = null
+        }
+
         val request = Request.Builder()
             .url(WS_URL)
             .addHeader("Authorization", "Bearer $token")
             .build()
+
         webSocket = client.newWebSocket(request, Listener())
-        Log.d(TAG, "WebSocket connecting…")
+        Log.d(TAG, "WebSocket connecting...")
     }
 
     fun disconnect() {
         webSocket?.close(1000, "User left Map screen")
         webSocket = null
+        isOpen = false
         Log.d(TAG, "WebSocket disconnected")
     }
 
-    fun sendPing() {
+    fun sendPing(): Boolean {
         val msg = gson.toJson(WsPingMessage(timestamp = Instant.now().toString()))
-        webSocket?.send(msg)
+        val sent = webSocket?.send(msg) == true
+        if (!sent) {
+            isOpen = false
+            webSocket = null
+        }
+        return sent
     }
 
-    fun sendPresence(payload: WsUpdatePresencePayload) {
+    fun sendPresence(payload: WsUpdatePresencePayload): Boolean {
         val msg = gson.toJson(
             WsUpdatePresenceMessage(
                 payload = payload,
                 timestamp = Instant.now().toString()
             )
         )
-        webSocket?.send(msg)
-    }
 
-    
+        val sent = webSocket?.send(msg) == true
+        if (!sent) {
+            Log.w(TAG, "Failed to send presence: socket is not writable")
+            isOpen = false
+            webSocket = null
+        }
+        return sent
+    }
 
     private inner class Listener : WebSocketListener() {
 
         override fun onOpen(webSocket: WebSocket, response: Response) {
+            isOpen = true
             Log.d(TAG, "WebSocket opened: ${response.code}")
         }
 
         override fun onMessage(webSocket: WebSocket, text: String) {
             try {
-                val incoming = gson.fromJson(text, WsIncomingMessage::class.java)
-                when (incoming.type) {
+                val root = JsonParser.parseString(text).asJsonObject
+                val type = root.get("type")?.asString.orEmpty()
+                when (type) {
                     "pong" -> Log.v(TAG, "pong received")
                     "member_presence_updated" -> {
-                        incoming.payload?.let { _presenceUpdates.tryEmit(it) }
+                        val payload = root.getAsJsonObject("payload")
+                        if (payload != null) {
+                            val parsed = gson.fromJson(payload, WsMemberPresencePayload::class.java)
+                            _presenceUpdates.tryEmit(parsed)
+                        }
                     }
-                    else -> Log.w(TAG, "Unknown WS message type: ${incoming.type}")
+
+                    "error" -> {
+                        Log.w(TAG, "WS error event: $text")
+                    }
+
+                    else -> Log.w(TAG, "Unknown WS message type: $type, raw=$text")
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to parse WS message: $text", e)
@@ -84,11 +116,13 @@ class WebSocketManager private constructor() {
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
             Log.e(TAG, "WebSocket failure: ${t.message}", t)
+            isOpen = false
             this@WebSocketManager.webSocket = null
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
             Log.d(TAG, "WebSocket closed: $code - $reason")
+            isOpen = false
             this@WebSocketManager.webSocket = null
         }
     }

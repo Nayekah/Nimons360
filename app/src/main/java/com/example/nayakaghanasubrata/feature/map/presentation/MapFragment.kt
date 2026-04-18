@@ -143,6 +143,9 @@ class MapFragment : Fragment() {
         binding.mapView.onResume()
         hasCenteredOnUser = false
         recenterToCurrentLocation(viewModel.uiState.value)
+        if (hasLocationPermission()) {
+            startLocationUpdates()
+        }
         viewModel.registerOrientationSensor()
         viewModel.startSendingPresence()
     }
@@ -239,9 +242,7 @@ class MapFragment : Fragment() {
     }
 
     private fun checkLocationPermission() {
-        val fine = ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_FINE_LOCATION)
-        val coarse = ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_COARSE_LOCATION)
-        if (fine == PackageManager.PERMISSION_GRANTED || coarse == PackageManager.PERMISSION_GRANTED) {
+        if (hasLocationPermission()) {
             viewModel.onPermissionGranted()
             startLocationUpdates()
         } else {
@@ -254,10 +255,17 @@ class MapFragment : Fragment() {
         }
     }
 
+    private fun hasLocationPermission(): Boolean {
+        val fine = ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_FINE_LOCATION)
+        val coarse = ContextCompat.checkSelfPermission(requireContext(), Manifest.permission.ACCESS_COARSE_LOCATION)
+        return fine == PackageManager.PERMISSION_GRANTED || coarse == PackageManager.PERMISSION_GRANTED
+    }
+
     private fun startLocationUpdates() {
         fusedLocationClient = LocationServices.getFusedLocationProviderClient(requireActivity())
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1000L)
-            .setMinUpdateIntervalMillis(500L)
+        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 500L)
+            .setMinUpdateIntervalMillis(250L)
+            .setMaxUpdateDelayMillis(1000L)
             .build()
 
         try {

@@ -28,7 +28,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private const val TAG = "MapViewModel"
-private const val PRESENCE_INTERVAL_MS = 500L
+private const val PRESENCE_INTERVAL_MS = 1000L
 private const val STALE_THRESHOLD_MS = 5000L
 
 class MapViewModel(application: Application) : AndroidViewModel(application), SensorEventListener {
@@ -124,17 +124,19 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
                 }
 
                 if (ensureWebSocketConnected()) {
-                    wsManager.sendPresence(
-                        WsUpdatePresencePayload(
-                            name = currentUserName.ifBlank { "Me" },
-                            latitude = state.currentLat,
-                            longitude = state.currentLng,
-                            rotation = state.currentRotation,
-                            batteryLevel = battery.first,
-                            isCharging = battery.second,
-                            internetStatus = internet
-                        )
+                    val payload = WsUpdatePresencePayload(
+                        name = currentUserName.ifBlank { "Me" },
+                        latitude = state.currentLat,
+                        longitude = state.currentLng,
+                        rotation = state.currentRotation,
+                        batteryLevel = battery.first,
+                        isCharging = battery.second,
+                        internetStatus = internet
                     )
+                    val sent = wsManager.sendPresence(payload)
+                    if (!sent && ensureWebSocketConnected()) {
+                        wsManager.sendPresence(payload)
+                    }
                 }
                 delay(PRESENCE_INTERVAL_MS)
             }
