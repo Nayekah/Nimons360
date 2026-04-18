@@ -242,12 +242,6 @@ private fun FamilyInfoPanel(
                             tint = Color(0xFF2A78CF),
                         )
                     }
-                    Text(
-                        text = "Share with someone you trust",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Color(0xFF7A7787),
-                        textAlign = TextAlign.End,
-                    )
                 }
             }
         } else {
