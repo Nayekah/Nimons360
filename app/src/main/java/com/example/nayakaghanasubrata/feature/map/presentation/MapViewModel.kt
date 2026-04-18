@@ -75,7 +75,18 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
     }
 
     fun onFamilyChipSelected(familyId: Int) {
-        _uiState.update { it.copy(selectedFamilyId = familyId) }
+        _uiState.update { state ->
+            val selectedMarkerStillVisible = state.selectedMarker?.let { marker ->
+                marker.isCurrentUser ||
+                    familyId == 0 ||
+                    state.memberFamilyIds[marker.userId]?.contains(familyId) == true
+            } ?: true
+
+            state.copy(
+                selectedFamilyId = familyId,
+                selectedMarker = if (selectedMarkerStillVisible) state.selectedMarker else null,
+            )
+        }
     }
 
     fun onMarkerTapped(marker: MemberMarker) {
@@ -163,7 +174,21 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
                 val families = familyRepository.getMyFamilies()
                 val chips = mutableListOf(FamilyChip(0, "All Families"))
                 chips.addAll(families.map { FamilyChip(it.id, it.name) })
-                _uiState.update { it.copy(familyChips = chips) }
+
+                val memberFamilyIds = mutableMapOf<Int, MutableSet<Int>>()
+                families.forEach { family ->
+                    family.members.forEach { member ->
+                        val memberId = member.id ?: return@forEach
+                        memberFamilyIds.getOrPut(memberId) { mutableSetOf() }.add(family.id)
+                    }
+                }
+
+                _uiState.update {
+                    it.copy(
+                        familyChips = chips,
+                        memberFamilyIds = memberFamilyIds.mapValues { (_, familyIds) -> familyIds.toSet() },
+                    )
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "Failed to load family chips", e)
             }

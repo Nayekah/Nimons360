@@ -207,27 +207,37 @@ class MapFragment : Fragment() {
 
     private fun updateFamilyChips(state: MapUiState) {
         val group = binding.familyChipGroup
-        if (group.childCount == state.familyChips.size) return
-
-        group.removeAllViews()
-        state.familyChips.forEach { chip ->
-            val chipView = Chip(requireContext()).apply {
-                text = chip.name
-                isCheckable = true
-                isChecked = chip.id == state.selectedFamilyId
-                setChipBackgroundColorResource(
-                    if (isChecked) R.color.chip_selected_bg else R.color.chip_default_bg
-                )
-                setTextColor(
-                    if (isChecked) Color.WHITE
-                    else ContextCompat.getColor(requireContext(), R.color.text_primary)
-                )
-                chipCornerRadius = 50f
-                setOnCheckedChangeListener { _, checked ->
-                    if (checked) viewModel.onFamilyChipSelected(chip.id)
-                }
+        val needsRebuild = group.childCount != state.familyChips.size ||
+            (0 until group.childCount).any { index ->
+                (group.getChildAt(index) as? Chip)?.tag != state.familyChips[index].id
             }
-            group.addView(chipView)
+
+        if (needsRebuild) {
+            group.removeAllViews()
+            state.familyChips.forEach { chip ->
+                val chipView = Chip(requireContext()).apply {
+                    tag = chip.id
+                    text = chip.name
+                    isCheckable = true
+                    chipCornerRadius = 50f
+                    setOnCheckedChangeListener { _, checked ->
+                        if (checked) viewModel.onFamilyChipSelected(chip.id)
+                    }
+                }
+                group.addView(chipView)
+            }
+        }
+
+        state.familyChips.forEachIndexed { index, chip ->
+            val chipView = group.getChildAt(index) as? Chip ?: return@forEachIndexed
+            val selected = chip.id == state.selectedFamilyId
+            if (chipView.text != chip.name) {
+                chipView.text = chip.name
+            }
+            if (chipView.isChecked != selected) {
+                chipView.isChecked = selected
+            }
+            styleFamilyChip(chipView, selected)
         }
     }
 
@@ -257,9 +267,7 @@ class MapFragment : Fragment() {
 
     private fun shouldShowMarker(marker: MemberMarker, state: MapUiState): Boolean {
         if (state.selectedFamilyId == 0) return true
-        // Family-based filtering would need family membership data per userId.
-        // For now show all when "All Families" or match by family id if extended.
-        return true
+        return state.memberFamilyIds[marker.userId]?.contains(state.selectedFamilyId) == true
     }
 
     private fun updateCurrentUserMarker(state: MapUiState, mapView: MapView) {
@@ -347,6 +355,16 @@ class MapFragment : Fragment() {
         binding.mapView.controller.setZoom(17.0)
         binding.mapView.controller.animateTo(point)
         hasCenteredOnUser = true
+    }
+
+    private fun styleFamilyChip(chip: Chip, selected: Boolean) {
+        chip.setChipBackgroundColorResource(
+            if (selected) R.color.chip_selected_bg else R.color.chip_default_bg
+        )
+        chip.setTextColor(
+            if (selected) Color.WHITE
+            else ContextCompat.getColor(requireContext(), R.color.text_primary)
+        )
     }
     
 
