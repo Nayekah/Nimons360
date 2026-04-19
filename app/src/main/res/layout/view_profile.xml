@@ -77,10 +77,10 @@
         android:layout_marginTop="22dp"
         android:paddingVertical="12dp"
         android:paddingHorizontal="16dp"
-        android:background="@drawable/bg_signout_surface"
+        android:backgroundTint="#FFFBFE"
         android:text="Sign Out"
         android:textAllCaps="false"
-        android:textColor="#FFFFFF"
+        android:textColor="#B3261E"
         android:textSize="16sp" />
 
     <TextView

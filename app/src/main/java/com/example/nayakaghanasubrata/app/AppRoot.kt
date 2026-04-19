@@ -71,6 +71,7 @@ import android.view.View
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.FragmentContainerView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.platform.LocalContext
 import com.example.nayakaghanasubrata.feature.map.presentation.MapFragment
 
@@ -420,6 +421,7 @@ private fun EditNameSheet(
                     .height(56.dp),
                 shape = RoundedCornerShape(28.dp),
                 border = null,
+                colors = ButtonDefaults.buttonColors( containerColor = Color(0xFFFFFBFE), contentColor = Color(0xFF49454F) )
             ) { Text("Cancel") }
             Button(
                 onClick = onSave,
@@ -427,6 +429,7 @@ private fun EditNameSheet(
                     .weight(1f)
                     .height(56.dp),
                 shape = RoundedCornerShape(28.dp),
+                colors = ButtonDefaults.buttonColors( containerColor = Color(0xFF1565C0) )
             ) { Text("Save") }
         }
         Spacer(modifier = Modifier.height(10.dp))

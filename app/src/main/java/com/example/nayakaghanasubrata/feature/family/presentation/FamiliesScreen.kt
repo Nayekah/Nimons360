@@ -284,7 +284,7 @@ private fun FamiliesFilterPill(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
-        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+        color = if (selected) Color(0xFF1565C0) else MaterialTheme.colorScheme.surface,
         border = if (selected) {
             null
         } else {

@@ -193,13 +193,13 @@ private fun AppDialogScaffold(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(999.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                        color = Color(0xFF1565C0).copy(alpha = 0.10f),
                     ) {
                         Text(
                             text = badgeLabel,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                             style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
+                            color = Color(0xFF1565C0),
                             fontWeight = FontWeight.SemiBold,
                         )
                     }
