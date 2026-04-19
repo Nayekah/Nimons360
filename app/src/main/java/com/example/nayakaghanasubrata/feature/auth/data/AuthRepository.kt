@@ -13,6 +13,7 @@ class AuthRepository(private val sessionManager: SessionManager) {
         val response = api.login(LoginRequest(email = email, password = password))
         sessionManager.saveToken(response.data.token)
         sessionManager.saveUserData(
+            userId = response.data.user.id.toString(),
             name = response.data.user.fullName,
             email = response.data.user.email,
             nim = response.data.user.nim

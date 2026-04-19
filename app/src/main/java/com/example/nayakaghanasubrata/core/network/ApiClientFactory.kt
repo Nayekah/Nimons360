@@ -10,15 +10,22 @@ import retrofit2.converter.gson.GsonConverterFactory
 
 object ApiClientFactory {
 
-    private const val BASE_URL = "https://mad.labpro.hmif.dev"
+    private const val DEFAULT_BASE_URL = "https://mad.adharidwan.com"
 
-    fun createApiService(sessionManager: SessionManager): ApiService {
+    fun createApiService(
+        sessionManager: SessionManager,
+        baseUrl: String = DEFAULT_BASE_URL,
+    ): ApiService {
         return Retrofit.Builder()
-            .baseUrl(BASE_URL)
+            .baseUrl(normalizeBaseUrl(baseUrl))
             .addConverterFactory(GsonConverterFactory.create())
             .client(createHttpClient(sessionManager))
             .build()
             .create(ApiService::class.java)
+    }
+
+    private fun normalizeBaseUrl(baseUrl: String): String {
+        return if (baseUrl.endsWith('/')) baseUrl else "$baseUrl/"
     }
 
     private fun createHttpClient(sessionManager: SessionManager): OkHttpClient {

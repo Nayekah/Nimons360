@@ -14,7 +14,7 @@ import java.time.Instant
 import java.util.concurrent.TimeUnit
 
 private const val TAG = "WebSocketManager"
-private const val WS_URL = "wss://mad.labpro.hmif.dev/ws/live"
+private const val WS_URL = "wss://mad.adharidwan.com/ws/live"
 
 class WebSocketManager private constructor() {
 

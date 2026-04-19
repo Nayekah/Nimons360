@@ -36,4 +36,25 @@ interface ApiService {
 
     @GET("/api/families/{familyId}")
     suspend fun getFamilyDetail(@Path("familyId") familyId: Int): ApiEnvelope<FamilyDetailDto>
+
+    @GET("/api/families/{familyId}/livestreams")
+    suspend fun getFamilyLivestreams(@Path("familyId") familyId: Int): ApiEnvelope<List<LivestreamSessionDto>>
+
+    @POST("/api/families/{familyId}/livestreams/start")
+    suspend fun startFamilyLivestream(
+        @Path("familyId") familyId: Int,
+        @Body request: StartLivestreamRequest,
+    ): ApiEnvelope<LivestreamSessionDto>
+
+    @POST("/api/families/{familyId}/livestreams/stop")
+    suspend fun stopFamilyLivestream(
+        @Path("familyId") familyId: Int,
+        @Body request: StopLivestreamRequest,
+    ): ApiEnvelope<LivestreamSessionDto>
+
+    @POST("/api/families/{familyId}/livestreams/token")
+    suspend fun requestLivestreamToken(
+        @Path("familyId") familyId: Int,
+        @Body request: LivestreamTokenRequest,
+    ): ApiEnvelope<LivestreamTokenDto>
 }

@@ -25,6 +25,7 @@ import androidx.compose.material.pullrefresh.rememberPullRefreshState
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -55,6 +56,8 @@ fun FamiliesScreen(
     onSearchQueryChanged: (String) -> Unit,
     onFilterSelected: (FamiliesFilter) -> Unit,
     onFamilySelected: (Int) -> Unit,
+    onOpenLivePicker: (Int) -> Unit,
+    onToggleMyLivestream: (Int) -> Unit,
     onTogglePin: (Int) -> Unit,
     onRefresh: () -> Unit,
 ) {
@@ -135,6 +138,8 @@ fun FamiliesScreen(
                         FamilyRow(
                             family = family,
                             onFamilySelected = { onFamilySelected(family.id) },
+                            onOpenLivePicker = { onOpenLivePicker(family.id) },
+                            onToggleMyLivestream = { onToggleMyLivestream(family.id) },
                             onTogglePin = { onTogglePin(family.id) },
                         )
                     }
@@ -156,6 +161,8 @@ fun FamiliesScreen(
                         FamilyRow(
                             family = family,
                             onFamilySelected = { onFamilySelected(family.id) },
+                            onOpenLivePicker = { onOpenLivePicker(family.id) },
+                            onToggleMyLivestream = { onToggleMyLivestream(family.id) },
                             onTogglePin = { onTogglePin(family.id) },
                         )
                     }
@@ -175,6 +182,7 @@ fun FamiliesScreen(
             backgroundColor = Color.White,
             contentColor = Color(0xFF2A78CF),
         )
+
     }
 }
 
@@ -215,6 +223,8 @@ private fun FamiliesSectionHeader(
 private fun FamilyRow(
     family: FamilyListItemUiState,
     onFamilySelected: () -> Unit,
+    onOpenLivePicker: () -> Unit,
+    onToggleMyLivestream: () -> Unit,
     onTogglePin: () -> Unit,
 ) {
     Surface(
@@ -262,14 +272,59 @@ private fun FamilyRow(
                     color = Color(0xFF666373),
                 )
             }
-            IconButton(onClick = onTogglePin) {
-                Icon(
-                    painter = painterResource(
-                        if (family.isPinned) R.drawable.ic_family_pin_filled else R.drawable.ic_family_pin_outline,
-                    ),
-                    contentDescription = if (family.isPinned) "Unpin family" else "Pin family",
-                    tint = Color(0xFF2A78CF),
-                )
+            Column(horizontalAlignment = Alignment.End) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (family.liveCount > 0) {
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = Color(0xFFFFECEC),
+                            border = BorderStroke(1.dp, Color(0xFFFFB7B7)),
+                            modifier = Modifier
+                                .padding(end = 2.dp)
+                                .clickable(onClick = onOpenLivePicker),
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .background(Color(0xFFE42D2D), CircleShape),
+                                )
+                                Text(
+                                    text = "LIVE ${family.liveCount}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFF9C1D1D),
+                                )
+                            }
+                        }
+                    }
+
+                    IconButton(onClick = onTogglePin) {
+                        Icon(
+                            painter = painterResource(
+                                if (family.isPinned) R.drawable.ic_family_pin_filled else R.drawable.ic_family_pin_outline,
+                            ),
+                            contentDescription = if (family.isPinned) "Unpin family" else "Pin family",
+                            tint = Color(0xFF2A78CF),
+                        )
+                    }
+                }
+
+                if (family.isMember) {
+                    OutlinedButton(
+                        onClick = onToggleMyLivestream,
+                        shape = RoundedCornerShape(999.dp),
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                    ) {
+                        Text(
+                            text = if (family.isCurrentUserLive) "Stop Live" else "Go Live",
+                            style = MaterialTheme.typography.labelSmall,
+                        )
+                    }
+                }
             }
         }
     }

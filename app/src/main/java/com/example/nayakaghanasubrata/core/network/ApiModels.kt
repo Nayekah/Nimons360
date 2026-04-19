@@ -1,5 +1,7 @@
 package com.example.nayakaghanasubrata.core.network
 
+import com.google.gson.annotations.SerializedName
+
 data class ApiEnvelope<T>(
     val data: T,
 )
@@ -93,6 +95,42 @@ data class JoinFamilyResultDto(
 
 data class LeaveFamilyResultDto(
     val left: Boolean,
+)
+
+data class StartLivestreamRequest(
+    val hostUserId: Int? = null,
+)
+
+data class StopLivestreamRequest(
+    val hostUserId: Int? = null,
+)
+
+data class LivestreamSessionDto(
+    val streamId: String,
+    val familyId: Int,
+    val hostUserId: String,
+    val hostDisplayName: String,
+    val startedAtMs: Long,
+    val stoppedAtMs: Long? = null,
+    val isActive: Boolean? = null,
+)
+
+data class LivestreamTokenRequest(
+    val role: String,
+    val hostUserId: Int? = null,
+)
+
+data class LivestreamTokenDto(
+    @SerializedName(value = "roomName", alternate = ["room", "channelName"])
+    val roomName: String,
+    val participantName: String,
+    @SerializedName(value = "rtcUrl", alternate = ["livekitUrl", "serverUrl", "wsUrl", "url"])
+    val rtcUrl: String,
+    @SerializedName(value = "token", alternate = ["participantToken", "accessToken", "livekitToken"])
+    val token: String,
+    val role: String? = null,
+    val provider: String? = null,
+    val expiresAtEpochSeconds: Long? = null,
 )
 
 class SessionExpiredException : Exception("Session expired. Please login again.")

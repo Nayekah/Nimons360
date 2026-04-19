@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -49,6 +51,7 @@ import com.example.nayakaghanasubrata.core.ui.AppInputDialog
 @Composable
 fun FamilyDetailScreen(
     family: FamilyDetailDto,
+    liveHostUserIds: Set<String>,
     joinDialogVisible: Boolean,
     leaveDialogVisible: Boolean,
     joinFamilyCodeInput: String,
@@ -59,6 +62,8 @@ fun FamilyDetailScreen(
     onOpenLeaveDialog: () -> Unit,
     onDismissLeaveDialog: () -> Unit,
     onLeaveFamily: () -> Unit,
+    onOpenLivePicker: (Int) -> Unit,
+    onWatchMemberLivestream: (String, String) -> Unit,
 ) {
     val iconRes = FamilyIconCatalog.fromUrl(family.iconUrl)?.drawableResId ?: R.drawable.family_icon_1
 
@@ -166,7 +171,18 @@ fun FamilyDetailScreen(
             ) {
                 Column {
                     family.members.forEachIndexed { index, member ->
-                        MemberRow(member = member, revealDetails = family.isMember)
+                        val memberUserId = member.id?.toString()
+                        val canWatch = family.isMember && !memberUserId.isNullOrBlank() && memberUserId in liveHostUserIds
+                        MemberRow(
+                            member = member,
+                            revealDetails = family.isMember,
+                            isLive = canWatch,
+                            onWatch = if (canWatch) {
+                                { onWatchMemberLivestream(memberUserId!!, member.fullName) }
+                            } else {
+                                null
+                            },
+                        )
                         if (index != family.members.lastIndex) {
                             HorizontalDivider(color = Color(0xFFF0ECF4))
                         }
@@ -175,6 +191,19 @@ fun FamilyDetailScreen(
             }
 
             if (family.isMember) {
+                Spacer(modifier = Modifier.height(18.dp))
+                Button(
+                    onClick = { onOpenLivePicker(family.id) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0))
+                ) {
+                    Text(
+                        text = "Start Livestream",
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+
                 Spacer(modifier = Modifier.height(18.dp))
                 OutlinedButton(
                     onClick = onOpenLeaveDialog,
@@ -300,6 +329,8 @@ private fun SectionLabel(
 private fun MemberRow(
     member: FamilyMemberDto,
     revealDetails: Boolean,
+    isLive: Boolean,
+    onWatch: (() -> Unit)?,
 ) {
     Row(
         modifier = Modifier
@@ -348,6 +379,39 @@ private fun MemberRow(
                     color = Color(0xFF666373),
                     modifier = Modifier.blur(8.dp),
                 )
+            }
+        }
+
+        if (isLive && onWatch != null) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color(0xFFFFE9E9),
+                    border = BorderStroke(1.dp, Color(0xFFFFC2C2)),
+                ) {
+                    Text(
+                        text = "LIVE",
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(0xFFAA1E1E),
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = onWatch,
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, Color(0xFF2A78CF)),
+                ) {
+                    Text(
+                        text = "Watch",
+                        color = Color(0xFF2A78CF),
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
             }
         }
     }

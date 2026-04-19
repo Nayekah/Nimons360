@@ -10,7 +10,18 @@ data class FamilyListItemUiState(
     val name: String,
     val iconUrl: String,
     val subtitle: String,
+    val isMember: Boolean = false,
     val isPinned: Boolean = false,
+    val liveCount: Int = 0,
+    val liveHosts: List<LiveHostUiState> = emptyList(),
+    val isCurrentUserLive: Boolean = false,
+)
+
+data class LiveHostUiState(
+    val userId: String,
+    val displayName: String,
+    val startedAtMs: Long,
+    val isCurrentUser: Boolean,
 )
 
 data class HomeMyFamilyUiState(

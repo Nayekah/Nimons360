@@ -66,6 +66,8 @@ import com.example.nayakaghanasubrata.feature.family.presentation.FamilyIconCata
 import com.example.nayakaghanasubrata.feature.family.presentation.FamilyUiState
 import com.example.nayakaghanasubrata.feature.family.presentation.FamilyViewModel
 import com.example.nayakaghanasubrata.feature.home.presentation.HomeScreen
+import com.example.nayakaghanasubrata.feature.livestream.presentation.LivestreamHubScreen
+import com.example.nayakaghanasubrata.feature.livestream.presentation.LivestreamWatchScreen
 import com.example.nayakaghanasubrata.feature.profile.presentation.ProfileScreen
 import android.view.View
 import androidx.compose.ui.viewinterop.AndroidView
@@ -330,6 +332,8 @@ private fun MainAppScreen(
                         onSearchQueryChanged = familyViewModel::onFamilySearchQueryChanged,
                         onFilterSelected = familyViewModel::onFamiliesFilterSelected,
                         onFamilySelected = familyViewModel::openFamilyDetail,
+                        onOpenLivePicker = familyViewModel::openLivePicker,
+                        onToggleMyLivestream = familyViewModel::toggleMyLivestream,
                         onTogglePin = familyViewModel::toggleFamilyPin,
                         onRefresh = { familyViewModel.refreshFamilies(showLoading = false) },
                     )
@@ -348,8 +352,15 @@ private fun MainAppScreen(
                         onCreateFamily = familyViewModel::requestCreateFamily,
                     )
                     AppScreen.FAMILY_DETAIL -> familyUiState.currentFamilyDetail?.let { family ->
+                        val familyLiveHosts = familyUiState.visibleAllFamilies.firstOrNull { it.id == family.id }?.liveHosts
+                            ?: familyUiState.visibleMyFamilies.firstOrNull { it.id == family.id }?.liveHosts
+                            ?: familyUiState.allFamilies.firstOrNull { it.id == family.id }?.liveHosts
+                            ?: familyUiState.myFamilies.firstOrNull { it.id == family.id }?.liveHosts
+                            ?: emptyList()
+
                         FamilyDetailScreen(
                             family = family,
+                            liveHostUserIds = familyLiveHosts.map { it.userId }.toSet(),
                             joinDialogVisible = familyUiState.joinDialogVisible,
                             leaveDialogVisible = familyUiState.leaveDialogVisible,
                             joinFamilyCodeInput = familyUiState.joinFamilyCodeInput,
@@ -360,9 +371,84 @@ private fun MainAppScreen(
                             onOpenLeaveDialog = familyViewModel::openLeaveDialog,
                             onDismissLeaveDialog = familyViewModel::dismissLeaveDialog,
                             onLeaveFamily = familyViewModel::leaveCurrentFamily,
+                            onOpenLivePicker = familyViewModel::openLivePicker,
+                            onWatchMemberLivestream = { hostUserId, hostDisplayName ->
+                                familyViewModel.openWatchLivestream(
+                                    familyId = family.id,
+                                    hostUserId = hostUserId,
+                                    hostDisplayName = hostDisplayName,
+                                )
+                            },
                         )
                     } ?: PlaceholderScreen("Family detail unavailable")
                     AppScreen.AUTH -> Unit
+                }
+
+                if (familyUiState.livestreamPanelVisible) {
+                    val liveFamilyId = familyUiState.livestreamFamilyId
+                    val livestreamFamily = familyUiState.visibleAllFamilies.firstOrNull { it.id == liveFamilyId }
+                        ?: familyUiState.visibleMyFamilies.firstOrNull { it.id == liveFamilyId }
+                        ?: familyUiState.allFamilies.firstOrNull { it.id == liveFamilyId }
+                        ?: familyUiState.myFamilies.firstOrNull { it.id == liveFamilyId }
+
+                    val canControlOwnLivestream = liveFamilyId != null && (
+                        familyUiState.myFamilies.any { it.id == liveFamilyId } ||
+                            familyUiState.visibleMyFamilies.any { it.id == liveFamilyId } ||
+                            (familyUiState.currentFamilyDetail?.id == liveFamilyId && familyUiState.currentFamilyDetail.isMember)
+                        )
+
+                    val isCurrentUserLive = liveFamilyId != null && (
+                        familyUiState.myFamilies.firstOrNull { it.id == liveFamilyId }?.isCurrentUserLive == true ||
+                            familyUiState.visibleMyFamilies.firstOrNull { it.id == liveFamilyId }?.isCurrentUserLive == true ||
+                            familyUiState.visibleAllFamilies.firstOrNull { it.id == liveFamilyId }?.isCurrentUserLive == true ||
+                            familyUiState.allFamilies.firstOrNull { it.id == liveFamilyId }?.isCurrentUserLive == true
+                        )
+
+                    LivestreamHubScreen(
+                        familyName = familyUiState.livePickerFamilyName ?: livestreamFamily?.name.orEmpty(),
+                        family = livestreamFamily,
+                        livestreamFamilyId = liveFamilyId,
+                        canControlOwnLivestream = canControlOwnLivestream,
+                        isCurrentUserLive = isCurrentUserLive,
+                        selectedHostId = familyUiState.livestreamSelectedHostId,
+                        hosts = familyUiState.livePickerHosts,
+                        cameraPermissionGranted = familyUiState.livestreamCameraPermissionGranted,
+                        microphonePermissionGranted = familyUiState.livestreamMicrophonePermissionGranted,
+                        livestreamAccessLoading = familyUiState.livestreamAccessLoading,
+                        livestreamAccessReady = familyUiState.livestreamAccessReady,
+                        livestreamAccessError = familyUiState.livestreamAccessError,
+                        livestreamAccessRoomName = familyUiState.livestreamAccessRoomName,
+                        livestreamAccessParticipant = familyUiState.livestreamAccessParticipant,
+                        livestreamRtcState = familyUiState.livestreamRtcState,
+                        livestreamRtcMessage = familyUiState.livestreamRtcMessage,
+                        livestreamRemoteVideoTrack = familyUiState.livestreamRemoteVideoTrack,
+                        onDismiss = familyViewModel::dismissLivePicker,
+                        onSelectHost = familyViewModel::selectLivestreamHost,
+                        onGrantCameraPermission = familyViewModel::grantLivestreamCameraPermission,
+                        onGrantMicrophonePermission = familyViewModel::grantLivestreamMicrophonePermission,
+                        onToggleMyLivestream = familyViewModel::toggleMyLivestream,
+                        onRetryLivestreamAccess = familyViewModel::retryLivestreamAccess,
+                        onAttachRemoteRenderer = familyViewModel::attachLivestreamRenderer,
+                        onDetachRemoteRenderer = familyViewModel::detachLivestreamRenderer,
+                    )
+                }
+
+                if (familyUiState.livestreamWatchPanelVisible) {
+                    LivestreamWatchScreen(
+                        hostDisplayName = familyUiState.livestreamWatchHostDisplayName ?: "Family member",
+                        livestreamAccessLoading = familyUiState.livestreamAccessLoading,
+                        livestreamAccessReady = familyUiState.livestreamAccessReady,
+                        livestreamAccessError = familyUiState.livestreamAccessError,
+                        livestreamAccessRoomName = familyUiState.livestreamAccessRoomName,
+                        livestreamAccessParticipant = familyUiState.livestreamAccessParticipant,
+                        livestreamRtcState = familyUiState.livestreamRtcState,
+                        livestreamRtcMessage = familyUiState.livestreamRtcMessage,
+                        livestreamRemoteVideoTrack = familyUiState.livestreamRemoteVideoTrack,
+                        onDismiss = familyViewModel::dismissWatchLivestream,
+                        onRetry = familyViewModel::retryWatchLivestream,
+                        onAttachRemoteRenderer = familyViewModel::attachLivestreamRenderer,
+                        onDetachRemoteRenderer = familyViewModel::detachLivestreamRenderer,
+                    )
                 }
             }
         }

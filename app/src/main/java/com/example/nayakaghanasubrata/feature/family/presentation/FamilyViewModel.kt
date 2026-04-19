@@ -1,8 +1,14 @@
 package com.example.nayakaghanasubrata.feature.family.presentation
 
 import android.app.Application
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.core.content.ContextCompat
+import com.example.nayakaghanasubrata.BuildConfig
+import io.livekit.android.renderer.SurfaceViewRenderer
+import io.livekit.android.room.track.VideoTrack
 import com.example.nayakaghanasubrata.core.network.ConnectionType
 import com.example.nayakaghanasubrata.core.network.DiscoverFamilyDto
 import com.example.nayakaghanasubrata.core.network.DiscoverFamilyMemberDto
@@ -16,6 +22,12 @@ import com.example.nayakaghanasubrata.core.network.SessionExpiredException
 import com.example.nayakaghanasubrata.core.session.SessionManager
 import com.example.nayakaghanasubrata.feature.family.data.FamilyRepository
 import com.example.nayakaghanasubrata.feature.family.data.local.PinnedFamilyRepository
+import com.example.nayakaghanasubrata.feature.livestream.data.BackendLivestreamRepository
+import com.example.nayakaghanasubrata.feature.livestream.data.LivestreamRole
+import com.example.nayakaghanasubrata.feature.livestream.data.LivestreamRepository
+import com.example.nayakaghanasubrata.feature.livestream.data.LiveStreamSession
+import com.example.nayakaghanasubrata.feature.livestream.rtc.LiveKitSessionManager
+import com.example.nayakaghanasubrata.feature.livestream.rtc.LivestreamConnectionState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -51,6 +63,24 @@ data class FamilyUiState(
     val familiesLoadedOnce: Boolean = false,
     val feedbackMessage: String? = null,
     val shouldNavigateToFamilyDetail: Boolean = false,
+    val livestreamPanelVisible: Boolean = false,
+    val livestreamFamilyId: Int? = null,
+    val livePickerFamilyName: String? = null,
+    val livePickerHosts: List<LiveHostUiState> = emptyList(),
+    val livestreamSelectedHostId: String? = null,
+    val livestreamCameraPermissionGranted: Boolean = false,
+    val livestreamMicrophonePermissionGranted: Boolean = false,
+    val livestreamAccessLoading: Boolean = false,
+    val livestreamAccessReady: Boolean = false,
+    val livestreamAccessError: String? = null,
+    val livestreamAccessRoomName: String? = null,
+    val livestreamAccessParticipant: String? = null,
+    val livestreamRtcState: LivestreamConnectionState = LivestreamConnectionState.IDLE,
+    val livestreamRtcMessage: String? = null,
+    val livestreamRemoteVideoTrack: VideoTrack? = null,
+    val livestreamWatchPanelVisible: Boolean = false,
+    val livestreamWatchHostUserId: String? = null,
+    val livestreamWatchHostDisplayName: String? = null,
     val networkStatus: NetworkStatus = NetworkStatus(isConnected = false, type = ConnectionType.NONE),
 )
 
@@ -60,6 +90,11 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
     private val familyRepository = FamilyRepository(sessionManager)
     private val pinnedFamilyRepository = PinnedFamilyRepository(application.applicationContext)
     private val networkMonitor = NetworkMonitor(application.applicationContext)
+    private val livestreamRepository: LivestreamRepository = BackendLivestreamRepository(
+        sessionManager = sessionManager,
+        livestreamBaseUrl = BuildConfig.LIVESTREAM_BACKEND_URL,
+    )
+    private val liveKitSessionManager = LiveKitSessionManager.getInstance(application.applicationContext)
 
     private val _uiState = MutableStateFlow(FamilyUiState())
     val uiState: StateFlow<FamilyUiState> = _uiState.asStateFlow()
@@ -67,11 +102,357 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
     private var searchDebounceJob: Job? = null
     private var lastHomeRefreshAtMillis: Long = 0L
     private var lastFamiliesRefreshAtMillis: Long = 0L
+    private var currentUserId: String = "guest-user"
+    private var currentUserDisplayName: String = "Me"
 
     init {
         observeSession()
         observeNetwork()
+        observeLivestreams()
+        observeLivestreamRtcState()
+        observeRemoteVideoTrack()
         loadPinnedFamilies()
+        loadCurrentUserIdentity()
+    }
+
+    fun openLivePicker(familyId: Int) {
+        val family = uiState.value.visibleAllFamilies.firstOrNull { it.id == familyId }
+            ?: uiState.value.visibleMyFamilies.firstOrNull { it.id == familyId }
+
+        if (family == null) {
+            setFeedback("Family not found.")
+            return
+        }
+
+        val livestreamPermissionsGranted = hasLivestreamPermissions()
+
+        _uiState.update {
+            it.copy(
+                livestreamPanelVisible = true,
+                livestreamWatchPanelVisible = false,
+                livestreamFamilyId = family.id,
+                livePickerFamilyName = family.name,
+                livePickerHosts = emptyList(),
+                livestreamSelectedHostId = currentUserId,
+                livestreamCameraPermissionGranted = livestreamPermissionsGranted,
+                livestreamMicrophonePermissionGranted = livestreamPermissionsGranted,
+                livestreamAccessLoading = false,
+                livestreamAccessReady = false,
+                livestreamAccessError = null,
+                livestreamAccessRoomName = null,
+                livestreamAccessParticipant = null,
+            )
+        }
+    }
+
+    fun openWatchLivestream(
+        familyId: Int,
+        hostUserId: String,
+        hostDisplayName: String,
+    ) {
+        if (hostUserId == currentUserId) {
+            setFeedback("Kamu tidak bisa watch livestream diri sendiri.")
+            return
+        }
+
+        _uiState.update {
+            it.copy(
+                livestreamPanelVisible = false,
+                livestreamWatchPanelVisible = true,
+                livestreamFamilyId = familyId,
+                livestreamWatchHostUserId = hostUserId,
+                livestreamWatchHostDisplayName = hostDisplayName,
+                livestreamAccessLoading = false,
+                livestreamAccessReady = false,
+                livestreamAccessError = null,
+                livestreamAccessRoomName = null,
+                livestreamAccessParticipant = null,
+            )
+        }
+
+        requestLivestreamAccess(
+            familyId = familyId,
+            role = LivestreamRole.VIEWER,
+            hostUserId = hostUserId,
+        )
+    }
+
+    fun dismissWatchLivestream() {
+        liveKitSessionManager.disconnect()
+        _uiState.update {
+            it.copy(
+                livestreamWatchPanelVisible = false,
+                livestreamWatchHostUserId = null,
+                livestreamWatchHostDisplayName = null,
+                livestreamAccessLoading = false,
+                livestreamAccessReady = false,
+                livestreamAccessError = null,
+                livestreamAccessRoomName = null,
+                livestreamAccessParticipant = null,
+            )
+        }
+    }
+
+    fun retryWatchLivestream() {
+        val state = uiState.value
+        val familyId = state.livestreamFamilyId ?: return
+        val hostUserId = state.livestreamWatchHostUserId ?: return
+        requestLivestreamAccess(
+            familyId = familyId,
+            role = LivestreamRole.VIEWER,
+            hostUserId = hostUserId,
+        )
+    }
+
+    fun dismissLivePicker() {
+        _uiState.update {
+            it.copy(
+                livestreamPanelVisible = false,
+                livestreamFamilyId = null,
+                livePickerFamilyName = null,
+                livePickerHosts = emptyList(),
+                livestreamSelectedHostId = null,
+                livestreamAccessLoading = false,
+                livestreamAccessReady = false,
+                livestreamAccessError = null,
+                livestreamAccessRoomName = null,
+                livestreamAccessParticipant = null,
+                livestreamRtcState = LivestreamConnectionState.IDLE,
+                livestreamRtcMessage = null,
+            )
+        }
+    }
+
+    fun watchLiveHost(hostUserId: String) {
+        val host = uiState.value.livePickerHosts.firstOrNull { it.userId == hostUserId }
+        if (host == null) {
+            setFeedback("Livestream host tidak ditemukan.")
+            return
+        }
+
+        _uiState.update {
+            it.copy(
+                livestreamPanelVisible = true,
+                livestreamSelectedHostId = hostUserId,
+                livePickerFamilyName = it.livePickerFamilyName ?: host.displayName,
+            )
+        }
+
+        val familyId = uiState.value.livestreamFamilyId ?: return
+        requestLivestreamAccess(
+            familyId = familyId,
+            role = LivestreamRole.VIEWER,
+            hostUserId = hostUserId,
+        )
+    }
+
+    fun toggleMyLivestream(familyId: Int) {
+        val family = uiState.value.myFamilies.firstOrNull { it.id == familyId }
+        if (family == null) {
+            setFeedback("Kamu harus join family dulu untuk livestream.")
+            return
+        }
+
+        val permissionsGranted =
+            (uiState.value.livestreamCameraPermissionGranted && uiState.value.livestreamMicrophonePermissionGranted) ||
+            hasLivestreamPermissions()
+
+        if (!family.isCurrentUserLive && !permissionsGranted) {
+            setFeedback("Grant camera and microphone permissions first.")
+            return
+        }
+
+        if (family.isCurrentUserLive) {
+            liveKitSessionManager.disconnect()
+            livestreamRepository.stopStream(
+                familyId = familyId,
+                hostUserId = currentUserId,
+            )
+            _uiState.update {
+                it.copy(
+                    livestreamSelectedHostId = it.livePickerHosts.firstOrNull()?.userId,
+                    livestreamPanelVisible = true,
+                    livestreamFamilyId = familyId,
+                    livePickerFamilyName = family.name,
+                    livePickerHosts = it.livePickerHosts,
+                    livestreamAccessLoading = false,
+                    livestreamAccessReady = false,
+                    livestreamAccessError = null,
+                    livestreamAccessRoomName = null,
+                    livestreamAccessParticipant = null,
+                    livestreamRtcState = LivestreamConnectionState.IDLE,
+                    livestreamRtcMessage = null,
+                )
+            }
+            setFeedback("Livestream kamu dihentikan.")
+        } else {
+            livestreamRepository.startStream(
+                familyId = familyId,
+                hostUserId = currentUserId,
+                hostDisplayName = currentUserDisplayName,
+            )
+            _uiState.update {
+                it.copy(
+                    livestreamPanelVisible = true,
+                    livestreamFamilyId = familyId,
+                    livePickerFamilyName = family.name,
+                    livestreamSelectedHostId = currentUserId,
+                    livestreamCameraPermissionGranted = hasLivestreamPermissions(),
+                    livestreamMicrophonePermissionGranted = hasLivestreamPermissions(),
+                )
+            }
+            setFeedback("Kamu sekarang live di ${family.name}.")
+            requestLivestreamAccess(
+                familyId = familyId,
+                role = LivestreamRole.HOST,
+                hostUserId = currentUserId,
+            )
+        }
+    }
+
+    fun grantLivestreamCameraPermission() {
+        _uiState.update { it.copy(livestreamCameraPermissionGranted = true) }
+    }
+
+    fun grantLivestreamMicrophonePermission() {
+        _uiState.update { it.copy(livestreamMicrophonePermissionGranted = true) }
+    }
+
+    private fun hasLivestreamPermissions(): Boolean {
+        val context = getApplication<Application>().applicationContext
+        return ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+    }
+
+    fun selectLivestreamHost(hostUserId: String) {
+        _uiState.update { state ->
+            if (state.livePickerHosts.any { it.userId == hostUserId }) {
+                state.copy(livestreamSelectedHostId = hostUserId, livestreamPanelVisible = true)
+            } else {
+                state
+            }
+        }
+
+        val familyId = uiState.value.livestreamFamilyId ?: return
+        requestLivestreamAccess(
+            familyId = familyId,
+            role = LivestreamRole.VIEWER,
+            hostUserId = hostUserId,
+        )
+    }
+
+    fun retryLivestreamAccess() {
+        val state = uiState.value
+        val familyId = state.livestreamFamilyId ?: return
+        val selectedHostId = state.livestreamSelectedHostId
+        val currentFamily = state.visibleMyFamilies.firstOrNull { it.id == familyId }
+            ?: state.myFamilies.firstOrNull { it.id == familyId }
+
+        val role = if (currentFamily?.isCurrentUserLive == true || selectedHostId == currentUserId) {
+            LivestreamRole.HOST
+        } else {
+            LivestreamRole.VIEWER
+        }
+
+        requestLivestreamAccess(
+            familyId = familyId,
+            role = role,
+            hostUserId = selectedHostId,
+        )
+    }
+
+    fun attachLivestreamRenderer(renderer: SurfaceViewRenderer, videoTrack: VideoTrack) {
+        liveKitSessionManager.attachRemoteRenderer(renderer, videoTrack)
+    }
+
+    fun detachLivestreamRenderer(renderer: SurfaceViewRenderer, videoTrack: VideoTrack) {
+        liveKitSessionManager.detachRemoteRenderer(renderer, videoTrack)
+    }
+
+    private fun requestLivestreamAccess(
+        familyId: Int,
+        role: LivestreamRole,
+        hostUserId: String?,
+    ) {
+        val preferredParticipantName = if (role == LivestreamRole.VIEWER) {
+            uiState.value.livestreamWatchHostDisplayName
+        } else {
+            null
+        }
+
+        viewModelScope.launch {
+            _uiState.update {
+                it.copy(
+                    livestreamAccessLoading = true,
+                    livestreamAccessReady = false,
+                    livestreamAccessError = null,
+                    livestreamAccessRoomName = null,
+                    livestreamAccessParticipant = null,
+                )
+            }
+
+            val access = livestreamRepository.requestLivestreamAccess(
+                familyId = familyId,
+                role = role,
+                hostUserId = hostUserId,
+            )
+
+            if (access == null || access.token.isBlank() || access.rtcUrl.isBlank()) {
+                val backendError = livestreamRepository.lastAccessError.value
+                val friendlyError = if (backendError?.contains("(401)") == true) {
+                    "401 invalid/expired token. Login ulang dulu. Kalau masih 401, backend livestream belum pakai JWT secret/issuer yang sama dengan backend login."
+                } else {
+                    backendError
+                }
+                _uiState.update {
+                    it.copy(
+                        livestreamAccessLoading = false,
+                        livestreamAccessReady = false,
+                        livestreamAccessError = friendlyError
+                            ?: "Media token belum tersedia. Coba lagi setelah backend livestream siap.",
+                    )
+                }
+                return@launch
+            }
+
+            _uiState.update {
+                it.copy(
+                    livestreamAccessLoading = false,
+                    livestreamAccessReady = true,
+                    livestreamAccessError = null,
+                    livestreamAccessRoomName = access.roomName,
+                    livestreamAccessParticipant = access.participantName,
+                )
+            }
+
+            liveKitSessionManager.connect(
+                rtcUrl = access.rtcUrl,
+                token = access.token,
+                asHost = role == LivestreamRole.HOST,
+                preferredParticipantName = preferredParticipantName ?: access.participantName,
+            )
+        }
+    }
+
+    private fun observeLivestreamRtcState() {
+        viewModelScope.launch {
+            liveKitSessionManager.connectionState.collectLatest { rtcState ->
+                _uiState.update {
+                    it.copy(
+                        livestreamRtcState = rtcState.state,
+                        livestreamRtcMessage = rtcState.message,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun observeRemoteVideoTrack() {
+        viewModelScope.launch {
+            liveKitSessionManager.remoteVideoTrack.collectLatest { track ->
+                _uiState.update { it.copy(livestreamRemoteVideoTrack = track) }
+            }
+        }
     }
 
     fun onCreateFamilyNameChanged(value: String) {
@@ -407,6 +788,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                 val discoverFamilies = familyRepository.getDiscoverFamilies()
                 myFamilies to discoverFamilies
             }.onSuccess { (myFamilies, discoverFamilies) ->
+                livestreamRepository.ensureSeedData(myFamilies.map { it.id })
                 lastHomeRefreshAtMillis = System.currentTimeMillis()
                 _uiState.update { state ->
                     state.copy(
@@ -450,6 +832,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                 val myFamilies = familyRepository.getMyFamilies()
                 allFamilies to myFamilies
             }.onSuccess { (allFamilies, myFamilies) ->
+                livestreamRepository.ensureSeedData((allFamilies.map { it.id } + myFamilies.map { it.id }))
                 lastFamiliesRefreshAtMillis = System.currentTimeMillis()
                 _uiState.update { state ->
                     state.copy(
@@ -536,6 +919,59 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             networkMonitor.status.collectLatest { status ->
                 _uiState.update { it.copy(networkStatus = status) }
+            }
+        }
+    }
+
+    private fun observeLivestreams() {
+        viewModelScope.launch {
+            livestreamRepository.activeStreamsByFamily.collectLatest { streamsByFamily ->
+                _uiState.update { state ->
+                    state.withVisibleFamilies(
+                        allFamilies = state.allFamilies.enrichWithLiveData(
+                            streamsByFamily = streamsByFamily,
+                            currentUserId = currentUserId,
+                        ),
+                        myFamilies = state.myFamilies.enrichWithLiveData(
+                            streamsByFamily = streamsByFamily,
+                            currentUserId = currentUserId,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun loadCurrentUserIdentity() {
+        viewModelScope.launch {
+            val userId = sessionManager.getUserId().orEmpty()
+            val email = sessionManager.getUserEmail().orEmpty()
+            val name = sessionManager.getUserName().orEmpty()
+
+            currentUserId = userId.ifBlank {
+                email.ifBlank { "guest-${System.currentTimeMillis()}" }
+            }
+            currentUserDisplayName = name.ifBlank { "Me" }
+
+            _uiState.update { state ->
+                state.withVisibleFamilies(
+                    allFamilies = state.allFamilies.map { family ->
+                        family.copy(
+                            liveHosts = family.liveHosts.map { host ->
+                                host.copy(isCurrentUser = host.userId == currentUserId)
+                            },
+                            isCurrentUserLive = family.liveHosts.any { it.userId == currentUserId },
+                        )
+                    },
+                    myFamilies = state.myFamilies.map { family ->
+                        family.copy(
+                            liveHosts = family.liveHosts.map { host ->
+                                host.copy(isCurrentUser = host.userId == currentUserId)
+                            },
+                            isCurrentUserLive = family.liveHosts.any { it.userId == currentUserId },
+                        )
+                    },
+                )
             }
         }
     }
@@ -639,6 +1075,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
             name = name,
             iconUrl = iconUrl,
             subtitle = "Open for new members",
+            isMember = false,
         )
     }
 
@@ -648,6 +1085,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
             name = name,
             iconUrl = iconUrl,
             subtitle = members.toMembersSubtitle(),
+            isMember = true,
         )
     }
 
@@ -667,6 +1105,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
             name = name,
             iconUrl = iconUrl,
             subtitle = members.toMembersSubtitle(),
+            isMember = true,
         )
     }
 
@@ -676,7 +1115,36 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
             name = name,
             iconUrl = iconUrl,
             subtitle = if (members.isEmpty()) "Open for new members" else members.toMembersSubtitle(),
+            isMember = isMember,
         )
+    }
+
+    private fun List<FamilyListItemUiState>.enrichWithLiveData(
+        streamsByFamily: Map<Int, List<LiveStreamSession>>,
+        currentUserId: String,
+    ): List<FamilyListItemUiState> {
+        return map { family ->
+            val sessions = streamsByFamily[family.id].orEmpty()
+            val selfIsLive = sessions.any { it.hostUserId == currentUserId }
+            val hosts = sessions
+                .sortedByDescending { it.startedAtMs }
+                .distinctBy { it.hostUserId }
+                .filterNot { it.hostUserId == currentUserId }
+                .map { session ->
+                    LiveHostUiState(
+                        userId = session.hostUserId,
+                        displayName = session.hostDisplayName,
+                        startedAtMs = session.startedAtMs,
+                        isCurrentUser = session.hostUserId == currentUserId,
+                    )
+                }
+
+            family.copy(
+                liveCount = hosts.size,
+                liveHosts = hosts,
+                isCurrentUserLive = selfIsLive,
+            )
+        }
     }
 
     private fun FamilyDetailDto.toHomeMyFamilyUiState(): HomeMyFamilyUiState {

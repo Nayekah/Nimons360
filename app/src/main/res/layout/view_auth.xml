@@ -122,7 +122,7 @@
         android:layout_width="match_parent"
         android:layout_height="52dp"
         android:layout_marginTop="18dp"
-        android:background="@drawable/bg_primary_pill"
+        android:backgroundTint="#1565C0"
         android:text="Sign In"
         android:textAllCaps="false"
         android:textColor="#FFFFFF"
