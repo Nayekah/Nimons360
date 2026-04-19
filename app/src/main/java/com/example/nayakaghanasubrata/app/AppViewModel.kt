@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import retrofit2.HttpException
 
 enum class MainTab(val title: String) {
     HOME("Home"),
@@ -82,7 +83,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         if (!isValidCampusEmail(email)) {
-            setFeedback("Email must use format NIM@std.stei.itb.ac.id")
+            setFeedback("Email tidak valid")
             return
         }
 
@@ -111,7 +112,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update {
                     it.copy(
                         loading = false,
-                        feedbackMessage = throwable.message ?: "Login failed",
+                        feedbackMessage = resolveLoginErrorMessage(throwable),
                     )
                 }
             }
@@ -324,6 +325,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun setFeedback(message: String) {
         _uiState.update { it.copy(feedbackMessage = message) }
+    }
+
+    private fun resolveLoginErrorMessage(throwable: Throwable): String {
+        return if (throwable is HttpException && throwable.code() == 401) {
+            "Email atau password salah. Silakan coba lagi."
+        } else {
+            throwable.message ?: "Login failed"
+        }
     }
 
     private fun isOnline(): Boolean = uiState.value.networkStatus.isConnected
