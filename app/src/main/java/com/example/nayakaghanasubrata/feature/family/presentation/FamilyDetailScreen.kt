@@ -114,7 +114,7 @@ fun FamilyDetailScreen(
                 ) {
                     Image(
                         painter = painterResource(iconRes),
-                        contentDescription = family.name,
+                        contentDescription = "${family.name} icon",
                         modifier = Modifier.size(40.dp),
                         contentScale = ContentScale.Fit,
                     )
@@ -239,7 +239,7 @@ private fun FamilyInfoPanel(
                         Icon(
                             painter = painterResource(R.drawable.ic_copy),
                             contentDescription = "Copy invite code",
-                            tint = Color(0xFF2A78CF),
+                            tint = Color(0xFF1A5FA8),
                         )
                     }
                 }
@@ -291,7 +291,7 @@ private fun SectionLabel(
         Text(
             text = subtitle,
             style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFF7A7787),
+            color = Color(0xFF5C5870),
         )
     }
 }

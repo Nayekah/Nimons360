@@ -57,7 +57,7 @@ private class MemberAvatarDrawable(
             Color.parseColor("#2196F3"), 
             Color.parseColor("#00BCD4"), 
         )
-        if (isCurrentUser) Color.parseColor("#2979FF")
+        if (isCurrentUser) Color.parseColor("#1A65E0")
         else palette[Math.abs(name.hashCode()) % (palette.size - 1) + 1]
     }
 

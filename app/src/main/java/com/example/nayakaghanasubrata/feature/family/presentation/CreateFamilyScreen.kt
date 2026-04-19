@@ -105,7 +105,9 @@ private fun populateIconGrid(
 
         iconItem.tag = iconOption.id
         iconImage.setImageResource(iconOption.drawableResId)
+        iconImage.contentDescription = "Family icon option ${iconOption.id}"
         iconItem.setOnClickListener { onIconSelected(iconOption.id) }
+        
 
         val layoutParams = GridLayout.LayoutParams().apply {
             width = 0
