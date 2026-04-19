@@ -5,6 +5,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.util.TypedValue
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.viewinterop.AndroidViewBinding
 import androidx.core.content.ContextCompat
@@ -62,6 +63,7 @@ fun HomeScreen(
             bindMemberBadges(itemBinding.memberBadgeContainer, family.memberInitials)
             itemBinding.root.setOnClickListener { onDiscoverFamilyClick(family.id) }
             itemBinding.actionText.setOnClickListener { onDiscoverFamilyClick(family.id) }
+            itemBinding.actionText.contentDescription = "View ${family.name}"
             discoverFamiliesContainer.addView(itemBinding.root)
 
             if (index != discoverFamilies.lastIndex) {
@@ -94,17 +96,26 @@ private fun bindMemberBadges(container: LinearLayout, initials: List<String>) {
     container.isVisible = initials.isNotEmpty()
 
     initials.forEachIndexed { index, initial ->
+        val size = container.context.dp(22)
         val badge = TextView(container.context).apply {
             text = initial
-            textSize = 10f
+            contentDescription = "${initial} ${index}"
+            setAutoSizeTextTypeWithDefaults(TextView.AUTO_SIZE_TEXT_TYPE_UNIFORM)
             setTextColor(ContextCompat.getColor(context, android.R.color.white))
+            setAutoSizeTextTypeUniformWithConfiguration(
+                8, 
+                12,
+                1,
+                TypedValue.COMPLEX_UNIT_SP
+            )
             gravity = android.view.Gravity.CENTER
             typeface = android.graphics.Typeface.DEFAULT_BOLD
+            
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(BADGE_COLORS[index % BADGE_COLORS.size])
             }
-            layoutParams = LinearLayout.LayoutParams(container.context.dp(22), container.context.dp(22)).apply {
+            layoutParams = LinearLayout.LayoutParams(size, size).apply {
                 marginStart = if (index == 0) 0 else container.context.dp(-6)
             }
         }
@@ -117,7 +128,7 @@ private fun android.content.Context.dp(value: Int): Int {
 }
 
 private val BADGE_COLORS = listOf(
-    0xFF2A78CF.toInt(),
+    0xFF1A5FA8.toInt(),
     0xFFD64545.toInt(),
     0xFF3A9158.toInt(),
     0xFFF28C28.toInt(),

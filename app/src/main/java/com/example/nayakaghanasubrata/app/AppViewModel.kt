@@ -245,7 +245,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                                 tokenChecked = true,
                                 user = null,
                                 loading = false,
-                                screen = AppScreen.AUTH,z
+                                screen = AppScreen.AUTH,
                                 signOutDialogVisible = false,
                                 feedbackMessage = "Session expired. Please login again.",
                             )
