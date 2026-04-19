@@ -33,7 +33,7 @@
                 android:layout_height="100dp"
                 android:adjustViewBounds="true"
                 android:background="@drawable/bg_selected_family_icon"
-                android:contentDescription="Selected family icon"
+                android:contentDescription="Selected family iconn "
                 android:padding="18dp"
                 android:src="@drawable/family_icon_1" />
 
@@ -93,7 +93,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:text="Your family members will see this name."
-                android:textColor="#7A7787"
+                android:textColor="#5C5870"
                 android:textSize="12sp" />
         </LinearLayout>
 
@@ -101,7 +101,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="18dp"
-            android:background="#EEF4FB"
+            android:background="#D0E4F5"
             android:orientation="horizontal"
             android:padding="16dp">
 
@@ -143,7 +143,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:text="Pick one that feels right for your family."
-                android:textColor="#7A7787"
+                android:textColor="#5C5870"
                 android:textSize="13sp" />
 
             <GridLayout

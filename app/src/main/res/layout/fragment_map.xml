@@ -70,15 +70,16 @@
                 <AutoCompleteTextView
                     android:id="@+id/searchBar"
                     android:layout_width="0dp"
-                    android:layout_height="match_parent"
+                    android:layout_height="wrap_content"
                     android:layout_weight="1"
+                    android:paddingVertical="10dp"
                     android:layout_marginStart="10dp"
                     android:background="@null"
                     android:hint="Search location or member..."
                     android:textColorHint="@color/text_secondary"
                     android:textColor="@color/text_primary"
                     android:textSize="14sp"
-                    android:singleLine="true"
+                    android:maxLines="1"
                     android:imeOptions="actionSearch"
                     android:inputType="text"
                     android:completionThreshold="1"
@@ -141,6 +142,8 @@
                 <com.google.android.material.card.MaterialCardView
                     android:layout_width="48dp"
                     android:layout_height="48dp"
+                    android:minWidth="48dp"
+                    android:minHeight="48dp"
                     app:cardCornerRadius="24dp"
                     app:cardElevation="0dp">
 
@@ -150,7 +153,7 @@
                         android:layout_height="match_parent"
                         android:gravity="center"
                         android:textColor="@android:color/white"
-                        android:textSize="20sp"
+                        android:autoSizeTextType="uniform"
                         android:textStyle="bold"
                         android:background="@color/avatar_blue"
                         tools:text="L" />
@@ -184,8 +187,8 @@
 
                 <ImageButton
                     android:id="@+id/btnCloseUserInfo"
-                    android:layout_width="32dp"
-                    android:layout_height="32dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@drawable/ic_close"
                     android:contentDescription="Close user info" />
@@ -254,7 +257,7 @@
                         android:layout_height="22dp"
                         android:src="@drawable/ic_location_pin"
                         app:tint="@color/location_red"
-                        android:contentDescription="Location" />
+                        android:contentDescription="Location pin icon" />
 
                     <TextView
                         android:id="@+id/tvLocationCoords"

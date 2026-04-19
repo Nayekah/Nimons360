@@ -110,7 +110,7 @@ fun FamiliesScreen(
                             onClick = { onFilterSelected(FamiliesFilter.ALL) },
                         )
                         FamiliesFilterPill(
-                            label = "My Families",
+                            label = "My Families filter",
                             selected = selectedFilter == FamiliesFilter.MY,
                             onClick = { onFilterSelected(FamiliesFilter.MY) },
                         )
@@ -173,7 +173,7 @@ fun FamiliesScreen(
             state = pullRefreshState,
             modifier = Modifier.align(Alignment.TopCenter),
             backgroundColor = Color.White,
-            contentColor = Color(0xFF2A78CF),
+            contentColor = Color(0xFF1A5FA8),
         )
     }
 }
@@ -200,13 +200,13 @@ private fun FamiliesSectionHeader(
             Text(
                 text = caption,
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFF7A7787),
+                color = Color(0xFF5C5870),
             )
         }
         Text(
             text = count.toString(),
             style = MaterialTheme.typography.labelLarge,
-            color = Color(0xFF2A78CF),
+            color = Color(0xFF1A5FA8),
         )
     }
 }
@@ -267,8 +267,8 @@ private fun FamilyRow(
                     painter = painterResource(
                         if (family.isPinned) R.drawable.ic_family_pin_filled else R.drawable.ic_family_pin_outline,
                     ),
-                    contentDescription = if (family.isPinned) "Unpin family" else "Pin family",
-                    tint = Color(0xFF2A78CF),
+                    contentDescription = if (family.isPinned) "Unpin $family.name family" else "Pin $family.name family",
+                    tint = Color(0xFF1A5FA8),
                 )
             }
         }
@@ -333,7 +333,7 @@ private fun LoadMoreFamiliesButton(onClick: () -> Unit) {
                 text = "Show more families",
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
                 style = MaterialTheme.typography.labelLarge,
-                color = Color(0xFF2A78CF),
+                color = Color(0xFF1A5FA8),
             )
         }
     }

@@ -27,11 +27,15 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="14dp"
         android:maxLines="2"
-        android:minLines="2"
+        android:ellipsize="end"
         android:text="Maulana Family"
         android:textColor="#1E1D26"
         android:textSize="18sp"
-        android:textStyle="bold" />
+        android:textStyle="bold"
+        android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="12sp"
+        android:autoSizeMaxTextSize="18sp"
+        android:autoSizeStepGranularity="1sp" />
 
     <TextView
         android:id="@+id/memberCountText"
@@ -40,7 +44,13 @@
         android:layout_marginTop="6dp"
         android:text="4 members"
         android:textColor="#666373"
-        android:textSize="14sp" />
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:textSize="14sp"
+        android:autoSizeTextType="uniform"
+        android:autoSizeMinTextSize="10sp"
+        android:autoSizeMaxTextSize="14sp"
+        android:autoSizeStepGranularity="1sp" />
 
     <LinearLayout
         android:id="@+id/memberBadgeContainer"
