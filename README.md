@@ -40,6 +40,62 @@ Nimons360-NGS is an Android mobile app for managing families and live location p
 
 <br/>
 
+## Page Showcase
+
+### Authentication and Home
+
+| Sign In | Invalid Sign In |
+| --- | --- |
+| ![Sign In](docs/foto_aplikasi/sign-in.jpeg) | ![Invalid Sign In](docs/foto_aplikasi/sign-in-wrong-password.jpeg) |
+
+| Home Page | Sign Out |
+| --- | --- |
+| ![Home Page](docs/foto_aplikasi/home-page.jpeg) | ![Sign Out](docs/foto_aplikasi/sign-out.jpeg) |
+
+### Profile
+
+| Profile Page | Edit Profile |
+| --- | --- |
+| ![Profile Page](docs/foto_aplikasi/profile-page.jpeg) | ![Edit Profile](docs/foto_aplikasi/edit-profile.jpeg) |
+
+| Initial Location Permission Request |
+| --- |
+| ![Initial Location Permission Request](docs/foto_aplikasi/initial-location-permission-request-profile-page.jpeg) |
+
+### Family Management
+
+| Families List | Search Families |
+| --- | --- |
+| ![Families List](docs/foto_aplikasi/families-list.jpeg) | ![Search Families](docs/foto_aplikasi/families-list-search.jpeg) |
+
+| Pinned Families | Filtered My Families |
+| --- | --- |
+| ![Pinned Families](docs/foto_aplikasi/families-list-pinned.jpeg) | ![Filtered My Families](docs/foto_aplikasi/my-families-filtered.jpeg) |
+
+| Create Family | Create Family Confirmation |
+| --- | --- |
+| ![Create Family](docs/foto_aplikasi/create-family-page.jpeg) | ![Create Family Confirmation](docs/foto_aplikasi/create-family-page-confirmation.jpeg) |
+
+| Family Detail | Family Detail (Not a Member) |
+| --- | --- |
+| ![Family Detail](docs/foto_aplikasi/family-detail-page.jpeg) | ![Family Detail Not a Member](docs/foto_aplikasi/family-detail-page-not-a-family.jpeg) |
+
+| Join Family | Leave Family |
+| --- | --- |
+| ![Join Family](docs/foto_aplikasi/join-family.jpeg) | ![Leave Family](docs/foto_aplikasi/leave-family.jpeg) |
+
+### Map and Favorite Locations
+
+| Map Page | Favorite Location Map |
+| --- | --- |
+| ![Map Page](docs/foto_aplikasi/map-page.jpeg) | ![Favorite Location Map](docs/foto_aplikasi/favorite-location-map.jpeg) |
+
+| Favorite Location List from Map |
+| --- |
+| ![Favorite Location List from Map](docs/foto_aplikasi/favorite-location-list-map.jpeg) |
+
+<br/>
+
 ## How to Run
 
 ### Requirements
@@ -97,3 +153,15 @@ Nimons360-NGS is an Android mobile app for managing families and live location p
      adb install -r app\build\outputs\apk\debug\app-debug.apk
      ```
 
+## Contributor
+
+<div align="center">
+
+| NIM | Name | Feature |
+|:---:|:-----|:--------|
+| 13523069 | M. Fariz Rifqi Rizqulloh | Families, Home, MVVM structuring, OpenAPI, auth/session improvements |
+| 13523085 | Muhammad Jibril Ibrahim | Maps foundation, accessibility testing |
+| 13523090 | Nayaka Ghana Subrata | Real-time map & WebSocket, favorite locations, map UX enhancements |
+| 13523098 | Muhammad Adha Ridwan | Auth, profile, network monitoring, secure session management |
+
+</div>

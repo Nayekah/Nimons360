@@ -24,3 +24,5 @@ deploy-phone.local.cmd
 # OS files
 .DS_Store
 Thumbs.db
+
+*Zone.Identifier
