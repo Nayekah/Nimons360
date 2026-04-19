@@ -238,6 +238,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         )
                     }
                 } else {
+                    if (sessionManager.isSessionExpiredNow()) {
+                        sessionManager.clearSession()
+                        _uiState.update {
+                            it.copy(
+                                tokenChecked = true,
+                                user = null,
+                                loading = false,
+                                screen = AppScreen.AUTH,z
+                                signOutDialogVisible = false,
+                                feedbackMessage = "Session expired. Please login again.",
+                            )
+                        }
+                        return@collectLatest
+                    }
+
                     _uiState.update { it.copy(tokenChecked = true) }
                     fetchMe()
                 }

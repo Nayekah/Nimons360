@@ -23,7 +23,7 @@ object ApiClientFactory {
 
     private fun createHttpClient(sessionManager: SessionManager): OkHttpClient {
         val authInterceptor = Interceptor { chain ->
-            val currentToken = runBlocking { sessionManager.getTokenOnce() }
+            val currentToken = runBlocking { sessionManager.getValidTokenOrNull() }
             val request = chain.request().newBuilder().apply {
                 if (!currentToken.isNullOrBlank()) {
                     addHeader("Authorization", "Bearer $currentToken")
