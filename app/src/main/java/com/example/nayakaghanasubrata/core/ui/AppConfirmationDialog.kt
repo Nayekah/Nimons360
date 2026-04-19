@@ -62,8 +62,8 @@ fun AppConfirmationDialog(
                 .height(50.dp),
             shape = RoundedCornerShape(16.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = if (isDestructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                contentColor = if (isDestructive) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary,
+                containerColor = if (isDestructive) MaterialTheme.colorScheme.error else Color(0xFF1565C0),
+                contentColor = if (isDestructive) MaterialTheme.colorScheme.onError else Color.White,
             ),
         ) {
             Text(confirmLabel)
@@ -107,6 +107,7 @@ fun AppInputDialog(
                 .height(50.dp),
             shape = RoundedCornerShape(16.dp),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.24f)),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.Red, containerColor = Color.White),
         ) {
             Text(dismissLabel)
         }
@@ -116,12 +117,12 @@ fun AppInputDialog(
                 .weight(1f)
                 .height(50.dp),
             shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0)),
         ) {
             Text(confirmLabel)
         }
     }
 }
-
 @Composable
 fun AppStatusDialog(
     title: String,
