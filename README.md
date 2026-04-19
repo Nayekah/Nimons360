@@ -1,2 +1,99 @@
 # if3210-ms1-tubes-2026
-Template repository Tugas Besar MAD Milestone #1
+
+> Milestone 1 IF3210 - Mobile Application Development
+
+<p align="center">
+    <img src="app/src/main/res/drawable/app_logo.png" width="220" alt="Nimons360-NGS Logo">
+</p>
+
+## About <a name="about"></a>
+
+<p align="justify">
+Nimons360-NGS is an Android mobile app for managing families and live location presence in one experience. The app covers authentication, profile management, family discovery and membership, plus an interactive map with real-time member updates via WebSocket and bookmarked places.
+</p>
+
+<br/>
+
+<div align="center">
+  <h3>Tech Stacks and Libraries</h3>
+
+  <p>
+    <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin"/>
+    <img src="https://img.shields.io/badge/Android-API%2024%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android"/>
+    <img src="https://img.shields.io/badge/Jetpack%20Compose-UI-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose"/>
+    <img src="https://img.shields.io/badge/Retrofit-2.11.0-3E4348?style=for-the-badge" alt="Retrofit"/>
+    <img src="https://img.shields.io/badge/OkHttp-4.12.0-3E4348?style=for-the-badge" alt="OkHttp"/>
+    <img src="https://img.shields.io/badge/Room-2.6.1-1B5E20?style=for-the-badge" alt="Room"/>
+    <img src="https://img.shields.io/badge/osmdroid-6.1.18-2E7D32?style=for-the-badge" alt="osmdroid"/>
+    <img src="https://img.shields.io/badge/WebSocket-Real--time-1565C0?style=for-the-badge" alt="WebSocket"/>
+  </p>
+</div>
+
+<p align="center">
+    <br />
+    <a href="./openapi.yml">OpenAPI Spec</a>
+    |
+    <a href="https://github.com/Labpro-22/ms1-k02-ngs">Repository</a>
+    |
+    <a href="https://github.com/Labpro-22/ms1-k02-ngs/releases">Releases</a>
+</p>
+
+<br/>
+
+## How to Run
+
+### Requirements
+- Git (2.39+) to clone the repository
+- Android Studio (latest stable recommended) with Android SDK Platform 36 installed
+- Java Development Kit (JDK) 11
+- Android device/emulator with minimum Android API 24
+- Internet connection and location service enabled (for map and live presence features)
+
+### Dependencies
+- **Build tools**: Android Gradle Plugin `8.13.2`, Gradle Wrapper `8.13`
+- **Language/runtime**: Kotlin `2.0.21`, Kotlin Coroutines `1.9.0`
+- **UI**: Jetpack Compose BOM `2024.09.00`, Material 3, Navigation Compose
+- **Networking**: Retrofit `2.11.0`, Gson Converter, OkHttp `4.12.0`
+- **Local storage**: Room `2.6.1`, DataStore Preferences `1.1.1`
+- **Map & location**: osmdroid `6.1.18`, Google Play Services Location `21.0.1`
+- **Security**: AndroidX Security Crypto `1.0.0`
+
+<br/>
+
+### Installation
+1. Clone this repository.
+   ```bash
+   git clone https://github.com/Labpro-22/ms1-k02-ngs.git
+   ```
+
+2. Navigate to the project directory.
+   ```bash
+   cd ms1-k02-ngs
+   ```
+
+3. Open the project in Android Studio, then wait for Gradle Sync to finish.
+
+4. Make sure Android SDK Platform 36 is installed from Android Studio SDK Manager.
+
+5. Run the app on emulator/device.
+   - Via Android Studio: click `Run app`
+   - Via CLI (Windows):
+     ```powershell
+     .\gradlew.bat installDebug
+     ```
+   - Via CLI (macOS/Linux):
+     ```bash
+     ./gradlew installDebug
+     ```
+
+6. Build debug APK:
+   ```powershell
+   .\gradlew.bat assembleDebug
+   ```
+
+7. Install APK to connected Android device/emulator:
+   - Manual install via `adb`:
+     ```powershell
+     adb install -r app\build\outputs\apk\debug\app-debug.apk
+     ```
+
