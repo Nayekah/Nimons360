@@ -56,6 +56,7 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
 
     var currentUserName: String = "Me"
     var currentUserEmail: String = ""
+    var currentUserProfileImageUrl: String? = null
     var token: String? = null
 
     init {
@@ -232,6 +233,7 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
         viewModelScope.launch {
             currentUserName = sessionManager.getUserName() ?: "Me"
             currentUserEmail = sessionManager.getUserEmail() ?: ""
+            currentUserProfileImageUrl = sessionManager.getUserProfileImageUrl()
             token = sessionManager.getTokenOnce()
             ensureWebSocketConnected()
         }

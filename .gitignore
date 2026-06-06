@@ -13,6 +13,8 @@ app/google-services.json
 .codex
 deploy-phone.local.ps1
 deploy-phone.local.cmd
+*.md
+!OWASP.md
 !README.md
 !ACCESSIBILITY.md
 

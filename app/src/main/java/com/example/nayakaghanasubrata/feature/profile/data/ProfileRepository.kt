@@ -18,13 +18,13 @@ class ProfileRepository(sessionManager: SessionManager) {
     suspend fun getMe(): UserDto {
         return safeAuthedCall {
             api.getMe().data
-        }
+        }.also { user -> sessionManager.saveUserData(user) }
     }
 
     suspend fun updateName(newName: String): UserDto {
         return safeAuthedCall {
             api.updateMe(UpdateMeRequest(fullName = newName)).data
-        }
+        }.also { user -> sessionManager.saveUserData(user) }
     }
 
     suspend fun uploadProfilePhoto(photoBytes: ByteArray): UserDto {
@@ -36,7 +36,7 @@ class ProfileRepository(sessionManager: SessionManager) {
         )
         return safeAuthedCall {
             api.uploadProfilePhoto(part).data
-        }
+        }.also { user -> sessionManager.saveUserData(user) }
     }
 
     private suspend fun <T> safeAuthedCall(block: suspend () -> T): T {
@@ -50,4 +50,13 @@ class ProfileRepository(sessionManager: SessionManager) {
             throw e
         }
     }
+}
+
+private suspend fun SessionManager.saveUserData(user: UserDto) {
+    saveUserData(
+        name = user.fullName,
+        email = user.email,
+        nim = user.nim,
+        profileImageUrl = user.profileImageUrl,
+    )
 }

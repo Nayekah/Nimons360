@@ -4,6 +4,7 @@ import android.animation.ValueAnimator
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.PointF
 import android.location.Geocoder
@@ -26,6 +27,7 @@ import android.view.animation.AnimationUtils
 import android.view.animation.LinearInterpolator
 import android.widget.ArrayAdapter
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
@@ -73,6 +75,7 @@ import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.infowindow.InfoWindow
 import java.util.Locale
+import java.net.URL
 import java.util.concurrent.TimeUnit
 import java.time.LocalTime
 import kotlin.coroutines.resume
@@ -610,7 +613,8 @@ class MapFragment : Fragment() {
             batteryLevel = state.batteryLevel,
             isCharging = state.isCharging,
             internetStatus = state.internetStatus,
-            isCurrentUser = true
+            profileImageUrl = viewModel.currentUserProfileImageUrl,
+            isCurrentUser = true,
         )
 
         selfMarkerOverlay?.let { mapView.overlays.remove(it) }
@@ -643,6 +647,7 @@ class MapFragment : Fragment() {
             tvUserName.text = marker.fullName
             tvUserEmail.text = marker.email
             tvUserAvatarInitial.text = marker.fullName.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+            ivUserAvatarPhoto.loadProfileImage(marker.profileImageUrl)
             tvBatteryLevel.text = "${marker.batteryLevel}%"
             tvLocationCoords.text = "%.3f, %.3f".format(marker.latitude, marker.longitude)
             tvNetworkType.text = if (marker.internetStatus == "wifi") "Wi-Fi" else "Mobile"
@@ -1662,4 +1667,52 @@ class MapFragment : Fragment() {
     
 
 
+}
+
+private fun ImageView.loadProfileImage(rawUrl: String?) {
+    val resolvedUrl = rawUrl?.trim().orEmpty().toAbsoluteImageUrl()
+    if (resolvedUrl.isBlank()) {
+        tag = null
+        visibility = View.GONE
+        setImageDrawable(null)
+        return
+    }
+    if (tag == resolvedUrl) {
+        visibility = View.VISIBLE
+        return
+    }
+
+    tag = resolvedUrl
+    visibility = View.VISIBLE
+    setImageDrawable(null)
+
+    Thread {
+        val bitmap = runCatching {
+            val connection = URL(resolvedUrl).openConnection().apply {
+                connectTimeout = 5_000
+                readTimeout = 5_000
+            }
+            connection.getInputStream().use { input ->
+                BitmapFactory.decodeStream(input)
+            }
+        }.getOrNull()
+
+        post {
+            if (tag == resolvedUrl && bitmap != null) {
+                setImageBitmap(bitmap)
+                visibility = View.VISIBLE
+            } else if (tag == resolvedUrl) {
+                visibility = View.GONE
+            }
+        }
+    }.start()
+}
+
+private fun String.toAbsoluteImageUrl(): String {
+    if (isBlank()) return ""
+    return if (startsWith("http://") || startsWith("https://")) {
+        this
+    } else {
+        "https://mad.labpro.hmif.dev${if (startsWith("/")) this else "/$this"}"
+    }
 }
