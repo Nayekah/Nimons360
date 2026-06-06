@@ -5,6 +5,7 @@ import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -149,7 +150,6 @@ fun FamilyDetailScreen(
             FamilyInfoPanel(
                 family = family,
                 onOpenJoinDialog = onOpenJoinDialog,
-                onShareFamilyLink = { shareFamilyLink(context, family.id, family.familyCode ?: "") },
             )
 
             if (family.isMember) {
@@ -164,11 +164,6 @@ fun FamilyDetailScreen(
             Spacer(modifier = Modifier.height(22.dp))
             SectionLabel(
                 title = "People in this family",
-                subtitle = if (family.isMember) {
-                    "Everyone in the group, in one place"
-                } else {
-                    "Some details stay hidden until you join"
-                },
             )
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -210,7 +205,6 @@ fun FamilyDetailScreen(
 private fun FamilyInfoPanel(
     family: FamilyDetailDto,
     onOpenJoinDialog: () -> Unit,
-    onShareFamilyLink: () -> Unit,
 ) {
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
@@ -257,13 +251,6 @@ private fun FamilyInfoPanel(
                             tint = Color(0xFF1A5FA8),
                         )
                     }
-                    IconButton(onClick = onShareFamilyLink) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_share),
-                            contentDescription = "Share family link",
-                            tint = Color(0xFF1A5FA8),
-                        )
-                    }
                 }
             }
         } else {
@@ -303,7 +290,7 @@ private fun FamilyInfoPanel(
 @Composable
 private fun SectionLabel(
     title: String,
-    subtitle: String,
+    subtitle: String = "",
 ) {
     Column {
         Text(
@@ -312,12 +299,14 @@ private fun SectionLabel(
             fontWeight = FontWeight.SemiBold,
             color = Color(0xFF1E1D26),
         )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFF5C5870),
-        )
+        if (subtitle.isNotBlank()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFF5C5870),
+            )
+        }
     }
 }
 
@@ -384,32 +373,32 @@ private fun FamilyActionRow(
     onShareFamilyLink: () -> Unit,
     onShareQrClick: () -> Unit,
 ) {
+    SectionLabel(
+        title = "Actions",
+    )
+    Spacer(modifier = Modifier.height(12.dp))
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         color = Color.White,
         border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            ActionButton(
+        Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
+            ActionListItem(
                 label = "Send Message",
-                drawableRes = R.drawable.ic_send,
+                iconRes = R.drawable.ic_send,
                 onClick = onSendMessageClick,
             )
-            ActionButton(
+            HorizontalDivider(color = Color(0xFFF0ECF4), modifier = Modifier.padding(horizontal = 14.dp))
+            ActionListItem(
                 label = "Share Link",
-                drawableRes = R.drawable.ic_share,
+                iconRes = R.drawable.ic_share,
                 onClick = onShareFamilyLink,
             )
-            ActionButton(
+            HorizontalDivider(color = Color(0xFFF0ECF4), modifier = Modifier.padding(horizontal = 14.dp))
+            ActionListItem(
                 label = "QR Code",
-                drawableRes = R.drawable.ic_qrcode,
+                iconRes = R.drawable.ic_qrcode,
                 onClick = onShareQrClick,
             )
         }
@@ -417,26 +406,36 @@ private fun FamilyActionRow(
 }
 
 @Composable
-private fun ActionButton(
+private fun ActionListItem(
     label: String,
-    drawableRes: Int,
+    iconRes: Int,
     onClick: () -> Unit,
 ) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.padding(horizontal = 8.dp),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onClick) {
-            Icon(
-                painter = painterResource(drawableRes),
-                contentDescription = label,
-                tint = Color(0xFF1A5FA8),
-            )
-        }
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = label,
+            tint = Color(0xFF1A5FA8),
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(modifier = Modifier.size(14.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = Color(0xFF5C5870),
+            style = MaterialTheme.typography.bodyLarge,
+            color = Color(0xFF1E1D26),
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            painter = painterResource(R.drawable.ic_chevron_right),
+            contentDescription = null,
+            tint = Color(0xFFB0ADBB),
+            modifier = Modifier.size(20.dp),
         )
     }
 }
