@@ -1,5 +1,6 @@
 package com.example.nayakaghanasubrata.feature.family.presentation
 
+import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
@@ -39,7 +40,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.nayakaghanasubrata.R
 import com.example.nayakaghanasubrata.core.network.FamilyDetailDto
@@ -60,8 +60,11 @@ fun FamilyDetailScreen(
     onOpenLeaveDialog: () -> Unit,
     onDismissLeaveDialog: () -> Unit,
     onLeaveFamily: () -> Unit,
+    onSendMessageClick: () -> Unit = {},
+    onShareQrClick: () -> Unit = {},
 ) {
     val iconRes = FamilyIconCatalog.fromUrl(family.iconUrl)?.drawableResId ?: R.drawable.family_icon_1
+    val context = LocalContext.current
 
     if (joinDialogVisible) {
         AppInputDialog(
@@ -146,7 +149,17 @@ fun FamilyDetailScreen(
             FamilyInfoPanel(
                 family = family,
                 onOpenJoinDialog = onOpenJoinDialog,
+                onShareFamilyLink = { shareFamilyLink(context, family.id, family.familyCode ?: "") },
             )
+
+            if (family.isMember) {
+                Spacer(modifier = Modifier.height(16.dp))
+                FamilyActionRow(
+                    onSendMessageClick = onSendMessageClick,
+                    onShareFamilyLink = { shareFamilyLink(context, family.id, family.familyCode ?: "") },
+                    onShareQrClick = onShareQrClick,
+                )
+            }
 
             Spacer(modifier = Modifier.height(22.dp))
             SectionLabel(
@@ -197,6 +210,7 @@ fun FamilyDetailScreen(
 private fun FamilyInfoPanel(
     family: FamilyDetailDto,
     onOpenJoinDialog: () -> Unit,
+    onShareFamilyLink: () -> Unit,
 ) {
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
@@ -240,6 +254,13 @@ private fun FamilyInfoPanel(
                         Icon(
                             painter = painterResource(R.drawable.ic_copy),
                             contentDescription = "Copy invite code",
+                            tint = Color(0xFF1A5FA8),
+                        )
+                    }
+                    IconButton(onClick = onShareFamilyLink) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_share),
+                            contentDescription = "Share family link",
                             tint = Color(0xFF1A5FA8),
                         )
                     }
@@ -355,4 +376,77 @@ private fun MemberRow(
             }
         }
     }
+}
+
+@Composable
+private fun FamilyActionRow(
+    onSendMessageClick: () -> Unit,
+    onShareFamilyLink: () -> Unit,
+    onShareQrClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ActionButton(
+                label = "Send Message",
+                drawableRes = R.drawable.ic_send,
+                onClick = onSendMessageClick,
+            )
+            ActionButton(
+                label = "Share Link",
+                drawableRes = R.drawable.ic_share,
+                onClick = onShareFamilyLink,
+            )
+            ActionButton(
+                label = "QR Code",
+                drawableRes = R.drawable.ic_qrcode,
+                onClick = onShareQrClick,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActionButton(
+    label: String,
+    drawableRes: Int,
+    onClick: () -> Unit,
+) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier.padding(horizontal = 8.dp),
+    ) {
+        IconButton(onClick = onClick) {
+            Icon(
+                painter = painterResource(drawableRes),
+                contentDescription = label,
+                tint = Color(0xFF1A5FA8),
+            )
+        }
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color(0xFF5C5870),
+        )
+    }
+}
+
+private fun shareFamilyLink(context: android.content.Context, familyId: Int, familyCode: String) {
+    val deepLink = "nimons360://family/$familyId?code=$familyCode"
+    val shareText = "Join my family on Nimons360!\nCode: $familyCode\n$deepLink"
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, shareText)
+    }
+    context.startActivity(Intent.createChooser(intent, "Share Family Link"))
 }
