@@ -302,11 +302,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             runCatching {
                 profileRepository.getMe()
             }.onSuccess { user ->
+                val targetScreen = if (uiState.value.screen == AppScreen.FAMILY_DETAIL) {
+                    AppScreen.FAMILY_DETAIL
+                } else {
+                    AppScreen.HOME
+                }
                 _uiState.update {
                     it.copy(
                         loading = false,
                         user = user,
-                        screen = AppScreen.HOME,
+                        screen = targetScreen,
                         selectedTab = MainTab.HOME,
                     )
                 }

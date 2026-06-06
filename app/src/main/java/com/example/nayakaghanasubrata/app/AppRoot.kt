@@ -114,7 +114,6 @@ fun Nimons360NGSApp(
     LaunchedEffect(uiState.pendingDeepLinkFamilyId) {
         val familyId = uiState.pendingDeepLinkFamilyId ?: return@LaunchedEffect
         val code = uiState.pendingDeepLinkFamilyCode
-        appViewModel.consumeDeepLink()
         familyViewModel.openFamilyDetailFromDeepLink(familyId, code)
     }
 
