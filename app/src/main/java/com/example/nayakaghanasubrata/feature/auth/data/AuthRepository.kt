@@ -18,7 +18,8 @@ class AuthRepository(private val sessionManager: SessionManager) {
         sessionManager.saveUserData(
             name = response.data.user.fullName,
             email = response.data.user.email,
-            nim = response.data.user.nim
+            nim = response.data.user.nim,
+            profileImageUrl = response.data.user.profileImageUrl,
         )
         return response.data.user
     }

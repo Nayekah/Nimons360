@@ -1,5 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Nimons360NGS" parent="Theme.MaterialComponents.Light.NoActionBar" />
+    <style name="Theme.Nimons360NGS" parent="Theme.MaterialComponents.Light.NoActionBar">
+        <item name="colorPrimary">@color/chip_selected_bg</item>
+        <item name="colorPrimaryVariant">@color/purple_700</item>
+        <item name="colorSecondary">@color/network_blue</item>
+        <item name="colorAccent">@color/chip_selected_bg</item>
+    </style>
 </resources>

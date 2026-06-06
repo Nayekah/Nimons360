@@ -16,6 +16,7 @@ data class WsUpdatePresencePayload(
     val batteryLevel: Int,
     val isCharging: Boolean,
     val internetStatus: String,
+    val profileImageUrl: String? = null,
     val metadata: Map<String, Any> = emptyMap()
 )
 

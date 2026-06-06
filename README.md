@@ -33,6 +33,8 @@ Nimons360-NGS is an Android mobile app for managing families and live location p
     <br />
     <a href="./openapi.yml">OpenAPI Spec</a>
     |
+    <a href="./OWASP.md">OWASP Notes</a>
+    |
     <a href="https://github.com/Labpro-22/ms1-k02-ngs">Repository</a>
     |
     <a href="https://github.com/Labpro-22/ms1-k02-ngs/releases">Releases</a>
@@ -131,7 +133,9 @@ Nimons360-NGS is an Android mobile app for managing families and live location p
 
 4. Make sure Android SDK Platform 36 is installed from Android Studio SDK Manager.
 
-5. Run the app on emulator/device.
+5. For Firebase Cloud Messaging, place the provided `google-services.json` inside `app/`.
+
+6. Run the app on emulator/device.
    - Via Android Studio: click `Run app`
    - Via CLI (Windows):
      ```powershell
@@ -142,12 +146,12 @@ Nimons360-NGS is an Android mobile app for managing families and live location p
      ./gradlew installDebug
      ```
 
-6. Build debug APK:
+7. Build debug APK:
    ```powershell
    .\gradlew.bat assembleDebug
    ```
 
-7. Install APK to connected Android device/emulator:
+8. Install APK to connected Android device/emulator:
    - Manual install via `adb`:
      ```powershell
      adb install -r app\build\outputs\apk\debug\app-debug.apk
@@ -178,3 +182,10 @@ Relevant implementation files:
 | 13523098 | Muhammad Adha Ridwan | Auth, profile, network monitoring, secure session management |
 
 </div>
+## Security Notes
+
+OWASP analysis and implemented mitigations are documented in [OWASP.md](./OWASP.md). The current implementation covers:
+- Client-side input validation for login, profile update, family creation, join code, and notification payloads
+- Encrypted local storage for auth/session data
+- HTTPS and WSS transport with cleartext traffic disabled
+- Generic user-facing error messages with technical logging kept in Logcat

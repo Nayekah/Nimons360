@@ -1,8 +1,15 @@
 package com.example.nayakaghanasubrata.app
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.BitmapFactory
+import android.os.Build
+import android.view.View
+import android.widget.ImageView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +34,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FabPosition
@@ -48,16 +56,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentContainerView
 import com.example.nayakaghanasubrata.core.ui.AppConfirmationDialog
 import com.example.nayakaghanasubrata.core.ui.AppStatusDialog
 import com.example.nayakaghanasubrata.feature.auth.presentation.AuthScreen
@@ -68,14 +82,13 @@ import com.example.nayakaghanasubrata.feature.family.presentation.FamilyIconCata
 import com.example.nayakaghanasubrata.feature.family.presentation.FamilyUiState
 import com.example.nayakaghanasubrata.feature.family.presentation.FamilyViewModel
 import com.example.nayakaghanasubrata.feature.home.presentation.HomeScreen
-import com.example.nayakaghanasubrata.feature.profile.presentation.ProfileScreen
-import android.view.View
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.fragment.app.FragmentContainerView
-import androidx.appcompat.app.AppCompatActivity
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.ui.platform.LocalContext
+import com.example.nayakaghanasubrata.feature.map.presentation.AnalyticsScreen
+import com.example.nayakaghanasubrata.feature.map.presentation.CustomPinScreen
 import com.example.nayakaghanasubrata.feature.map.presentation.MapFragment
+import com.example.nayakaghanasubrata.feature.map.presentation.MapToolsUiState
+import com.example.nayakaghanasubrata.feature.map.presentation.MapToolsViewModel
+import com.example.nayakaghanasubrata.feature.profile.presentation.ProfileScreen
+import java.net.URL
 
 private val AppTopBarColor = Color(0xFFF8F7FA)
 private val AppBottomBarColor = Color(0xFFF2F1F6)
@@ -85,15 +98,28 @@ private val AppBottomBarColor = Color(0xFFF2F1F6)
 fun Nimons360NGSApp(
     appViewModel: AppViewModel,
     familyViewModel: FamilyViewModel,
+    mapToolsViewModel: MapToolsViewModel,
 ) {
     val uiState by appViewModel.uiState.collectAsState()
     val familyUiState by familyViewModel.uiState.collectAsState()
+    val mapToolsUiState by mapToolsViewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val context = LocalContext.current
+    var pendingCustomPinDownload by remember { mutableStateOf<String?>(null) }
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let(appViewModel::uploadProfilePhotoFromUri)
     }
     val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
         bitmap?.let(appViewModel::uploadProfilePhotoFromBitmap)
+    }
+    val postNotificationsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        appViewModel.setNotificationsEnabled(granted)
+        if (granted) {
+            pendingCustomPinDownload?.let(mapToolsViewModel::downloadCustomPin)
+        }
+        pendingCustomPinDownload = null
     }
 
     LaunchedEffect(uiState.feedbackMessage) {
@@ -109,6 +135,14 @@ fun Nimons360NGSApp(
         if (!message.isNullOrBlank()) {
             snackbarHostState.showSnackbar(message)
             familyViewModel.consumeFeedback()
+        }
+    }
+
+    LaunchedEffect(mapToolsUiState.feedbackMessage) {
+        val message = mapToolsUiState.feedbackMessage
+        if (!message.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(message)
+            mapToolsViewModel.consumeFeedback()
         }
     }
 
@@ -146,8 +180,38 @@ fun Nimons360NGSApp(
                 MainAppScreen(
                     uiState = uiState,
                     familyUiState = familyUiState,
+                    mapToolsUiState = mapToolsUiState,
                     appViewModel = appViewModel,
                     familyViewModel = familyViewModel,
+                    mapToolsViewModel = mapToolsViewModel,
+                    onNotificationsChanged = { enabled ->
+                        if (
+                            enabled &&
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.POST_NOTIFICATIONS,
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            postNotificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            appViewModel.setNotificationsEnabled(enabled)
+                        }
+                    },
+                    onCustomPinDownload = { pinId ->
+                        if (
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.POST_NOTIFICATIONS,
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            pendingCustomPinDownload = pinId
+                            postNotificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            mapToolsViewModel.downloadCustomPin(pinId)
+                        }
+                    },
                 )
             }
 
@@ -229,8 +293,12 @@ fun Nimons360NGSApp(
 private fun MainAppScreen(
     uiState: UiState,
     familyUiState: FamilyUiState,
+    mapToolsUiState: MapToolsUiState,
     appViewModel: AppViewModel,
     familyViewModel: FamilyViewModel,
+    mapToolsViewModel: MapToolsViewModel,
+    onNotificationsChanged: (Boolean) -> Unit,
+    onCustomPinDownload: (String) -> Unit,
 ) {
     val isMainTabScreen = uiState.screen in setOf(
         AppScreen.HOME,
@@ -257,6 +325,8 @@ private fun MainAppScreen(
                             AppScreen.MAP -> "Map"
                             AppScreen.FAMILIES -> "Families"
                             AppScreen.PROFILE -> "Profile"
+                            AppScreen.ANALYTICS -> "Analytics"
+                            AppScreen.CUSTOMIZE_PIN -> "Customize Pin"
                             AppScreen.CREATE_FAMILY -> "Create Family"
                             AppScreen.FAMILY_DETAIL -> familyUiState.currentFamilyDetail?.name ?: "Family Detail"
                             AppScreen.AUTH -> "Auth"
@@ -275,18 +345,10 @@ private fun MainAppScreen(
                 actions = {
                     if (isMainTabScreen) {
                         IconButton(onClick = appViewModel::openProfile) {
-                            val initial = uiState.user?.fullName?.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .background(
-                                        color = Color(0xFF2A78CF),
-                                        shape = CircleShape,
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(initial, color = Color.White, fontWeight = FontWeight.Bold)
-                            }
+                            AppTopBarAvatar(
+                                name = uiState.user?.fullName.orEmpty(),
+                                profileImageUrl = uiState.user?.profileImageUrl,
+                            )
                         }
                     }
                 },
@@ -344,7 +406,9 @@ private fun MainAppScreen(
                         onDiscoverFamilyClick = familyViewModel::openFamilyDetail,
                         onRefresh = { familyViewModel.refreshHome(showLoading = false) },
                     )
+
                     AppScreen.MAP -> MapFragmentContainer()
+
                     AppScreen.FAMILIES -> FamiliesScreen(
                         selectedFilter = familyUiState.familiesFilter,
                         searchQuery = familyUiState.familySearchQuery,
@@ -358,6 +422,7 @@ private fun MainAppScreen(
                         onTogglePin = familyViewModel::toggleFamilyPin,
                         onRefresh = { familyViewModel.refreshFamilies(showLoading = false) },
                     )
+
                     AppScreen.PROFILE -> ProfileScreen(
                         name = uiState.user?.fullName.orEmpty(),
                         email = uiState.user?.email.orEmpty(),
@@ -366,10 +431,29 @@ private fun MainAppScreen(
                         shareLocationEnabled = uiState.shareLocationEnabled,
                         onEditClick = appViewModel::openEditNameSheet,
                         onEditPhotoClick = appViewModel::openProfilePhotoSheet,
-                        onNotificationsChanged = appViewModel::setNotificationsEnabled,
+                        onNotificationsChanged = onNotificationsChanged,
                         onShareLocationChanged = appViewModel::setShareLocationEnabled,
+                        onAnalyticsClick = appViewModel::openAnalytics,
+                        onCustomizePinClick = appViewModel::openCustomizePin,
                         onSignOutClick = appViewModel::requestSignOut,
                     )
+
+                    AppScreen.ANALYTICS -> AnalyticsScreen(
+                        state = mapToolsUiState,
+                        onRefresh = mapToolsViewModel::refreshAnalytics,
+                        onExportAnalytics = mapToolsViewModel::exportAnalyticsCsv,
+                        onExportHistory = mapToolsViewModel::exportHistoryCsv,
+                        onShareFileConsumed = mapToolsViewModel::consumeShareFile,
+                    )
+
+                    AppScreen.CUSTOMIZE_PIN -> CustomPinScreen(
+                        state = mapToolsUiState,
+                        currentUserName = uiState.user?.fullName.orEmpty(),
+                        currentUserProfileImageUrl = uiState.user?.profileImageUrl,
+                        onDownloadPin = onCustomPinDownload,
+                        onSelectPin = mapToolsViewModel::selectCustomPin,
+                    )
+
                     AppScreen.CREATE_FAMILY -> CreateFamilyScreen(
                         familyName = familyUiState.createFamilyName,
                         iconOptions = FamilyIconCatalog.options,
@@ -378,6 +462,7 @@ private fun MainAppScreen(
                         onIconSelected = familyViewModel::onCreateFamilyIconSelected,
                         onCreateFamily = familyViewModel::requestCreateFamily,
                     )
+
                     AppScreen.FAMILY_DETAIL -> familyUiState.currentFamilyDetail?.let { family ->
                         FamilyDetailScreen(
                             family = family,
@@ -391,11 +476,44 @@ private fun MainAppScreen(
                             onOpenLeaveDialog = familyViewModel::openLeaveDialog,
                             onDismissLeaveDialog = familyViewModel::dismissLeaveDialog,
                             onLeaveFamily = familyViewModel::leaveCurrentFamily,
+                            onSendFamilyBroadcast = familyViewModel::sendFamilyBroadcast,
+                            onSendGreetingToMember = familyViewModel::sendGreetingToMember,
                         )
                     } ?: PlaceholderScreen("Family detail unavailable")
+
                     AppScreen.AUTH -> Unit
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AppTopBarAvatar(
+    name: String,
+    profileImageUrl: String?,
+) {
+    val initial = name.ifBlank { "User" }.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(Color(0xFF2A78CF)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(initial, color = Color.White, fontWeight = FontWeight.Bold)
+        if (!profileImageUrl.isNullOrBlank()) {
+            AndroidView(
+                factory = { context ->
+                    ImageView(context).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                    }
+                },
+                update = { imageView ->
+                    imageView.loadProfileImage(profileImageUrl)
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }
@@ -451,16 +569,23 @@ private fun EditNameSheet(
                     .height(56.dp),
                 shape = RoundedCornerShape(28.dp),
                 border = null,
-                colors = ButtonDefaults.buttonColors( containerColor = Color(0xFFFFFBFE), contentColor = Color(0xFF49454F) )
-            ) { Text("Cancel") }
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFFFFFBFE),
+                    contentColor = Color(0xFF49454F),
+                ),
+            ) {
+                Text("Cancel")
+            }
             Button(
                 onClick = onSave,
                 modifier = Modifier
                     .weight(1f)
                     .height(56.dp),
                 shape = RoundedCornerShape(28.dp),
-                colors = ButtonDefaults.buttonColors( containerColor = Color(0xFF1565C0) )
-            ) { Text("Save") }
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0)),
+            ) {
+                Text("Save")
+            }
         }
         Spacer(modifier = Modifier.height(10.dp))
     }
@@ -632,6 +757,54 @@ fun MapFragmentContainer() {
                 }
             }
         },
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier.fillMaxSize(),
     )
+}
+
+private fun ImageView.loadProfileImage(rawUrl: String?) {
+    val resolvedUrl = rawUrl?.trim().orEmpty().toAbsoluteImageUrl()
+    if (resolvedUrl.isBlank()) {
+        tag = null
+        visibility = View.GONE
+        setImageDrawable(null)
+        return
+    }
+    if (tag == resolvedUrl) {
+        visibility = View.VISIBLE
+        return
+    }
+
+    tag = resolvedUrl
+    visibility = View.VISIBLE
+    setImageDrawable(null)
+
+    Thread {
+        val bitmap = runCatching {
+            val connection = URL(resolvedUrl).openConnection().apply {
+                connectTimeout = 5_000
+                readTimeout = 5_000
+            }
+            connection.getInputStream().use { input ->
+                BitmapFactory.decodeStream(input)
+            }
+        }.getOrNull()
+
+        post {
+            if (tag == resolvedUrl && bitmap != null) {
+                setImageBitmap(bitmap)
+                visibility = View.VISIBLE
+            } else if (tag == resolvedUrl) {
+                visibility = View.GONE
+            }
+        }
+    }.start()
+}
+
+private fun String.toAbsoluteImageUrl(): String {
+    if (isBlank()) return ""
+    return if (startsWith("http://") || startsWith("https://")) {
+        this
+    } else {
+        "https://mad.labpro.hmif.dev${if (startsWith("/")) this else "/$this"}"
+    }
 }

@@ -1,11 +1,12 @@
 package com.example.nayakaghanasubrata.feature.family.presentation
 
-import android.widget.Toast
+import android.content.Intent
 import android.graphics.BitmapFactory
 import android.view.View
 import android.widget.ImageView
-import androidx.compose.foundation.Image
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,14 +25,21 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -42,7 +50,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.example.nayakaghanasubrata.R
@@ -51,7 +58,9 @@ import com.example.nayakaghanasubrata.core.network.FamilyMemberDto
 import com.example.nayakaghanasubrata.core.ui.AppConfirmationDialog
 import com.example.nayakaghanasubrata.core.ui.AppInputDialog
 import java.net.URL
+import java.time.LocalTime
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FamilyDetailScreen(
     family: FamilyDetailDto,
@@ -65,8 +74,16 @@ fun FamilyDetailScreen(
     onOpenLeaveDialog: () -> Unit,
     onDismissLeaveDialog: () -> Unit,
     onLeaveFamily: () -> Unit,
+    onSendFamilyBroadcast: (String) -> Unit,
+    onSendGreetingToMember: (Int, String) -> Unit,
 ) {
     val iconRes = FamilyIconCatalog.fromUrl(family.iconUrl)?.drawableResId ?: R.drawable.family_icon_1
+    val context = LocalContext.current
+    var manualMessageSheetVisible by rememberSaveable { mutableStateOf(false) }
+    var manualMessage by rememberSaveable { mutableStateOf("") }
+    var greetingMemberId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var greetingMemberName by rememberSaveable { mutableStateOf("") }
+    var greetingMessage by rememberSaveable { mutableStateOf(defaultGreetingMessage()) }
 
     if (joinDialogVisible) {
         AppInputDialog(
@@ -92,6 +109,93 @@ fun FamilyDetailScreen(
             isDestructive = true,
             badgeLabel = "Membership",
         )
+    }
+
+    if (manualMessageSheetVisible) {
+        ModalBottomSheet(onDismissRequest = { manualMessageSheetVisible = false }) {
+            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+                Text("Send family broadcast", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = manualMessage,
+                    onValueChange = { manualMessage = it.take(200) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Message") },
+                    minLines = 3,
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(
+                        onClick = {
+                            onSendFamilyBroadcast(manualMessage)
+                            manualMessageSheetVisible = false
+                            manualMessage = ""
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Send")
+                    }
+                    OutlinedButton(
+                        onClick = { manualMessageSheetVisible = false },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Cancel")
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+        }
+    }
+
+    if (greetingMemberId != null) {
+        ModalBottomSheet(onDismissRequest = { greetingMemberId = null }) {
+            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+                Text("Send greeting", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text("Send a quick message to $greetingMemberName.", color = Color(0xFF5C5870))
+                Spacer(modifier = Modifier.height(12.dp))
+                listOf(
+                    "Good Morning, ${firstNameOf(greetingMemberName)}!",
+                    "Good Afternoon, ${firstNameOf(greetingMemberName)}!",
+                    "Good Night, ${firstNameOf(greetingMemberName)}!",
+                ).forEach { quickMessage ->
+                    OutlinedButton(
+                        onClick = { greetingMessage = quickMessage },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(quickMessage)
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+                OutlinedTextField(
+                    value = greetingMessage,
+                    onValueChange = { greetingMessage = it.take(200) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Greeting message") },
+                    minLines = 2,
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(
+                        onClick = {
+                            greetingMemberId?.let { onSendGreetingToMember(it, greetingMessage) }
+                            greetingMemberId = null
+                            greetingMessage = defaultGreetingMessage(greetingMemberName)
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Send")
+                    }
+                    OutlinedButton(
+                        onClick = { greetingMemberId = null },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Cancel")
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+        }
     }
 
     Column(
@@ -153,6 +257,29 @@ fun FamilyDetailScreen(
                 onOpenJoinDialog = onOpenJoinDialog,
             )
 
+            if (family.isMember) {
+                Spacer(modifier = Modifier.height(20.dp))
+                SectionLabel(
+                    title = "Actions",
+                    subtitle = "Reach your family quickly from here",
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                ActionsPanel(
+                    onSendMessage = { manualMessageSheetVisible = true },
+                    onShareFamilyLink = {
+                        val deepLink = "nimons360://family/${family.id}?code=${family.familyCode.orEmpty()}"
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(
+                                Intent.EXTRA_TEXT,
+                                "Join ${family.name} on Nimons360.\n$deepLink",
+                            )
+                        }
+                        context.startActivity(Intent.createChooser(shareIntent, "Share Family Link"))
+                    },
+                )
+            }
+
             Spacer(modifier = Modifier.height(22.dp))
             SectionLabel(
                 title = "People in this family",
@@ -172,7 +299,15 @@ fun FamilyDetailScreen(
             ) {
                 Column {
                     family.members.forEachIndexed { index, member ->
-                        MemberRow(member = member, revealDetails = family.isMember)
+                        MemberRow(
+                            member = member,
+                            revealDetails = family.isMember,
+                            onSendGreeting = {
+                                greetingMemberId = member.id
+                                greetingMemberName = member.fullName
+                                greetingMessage = defaultGreetingMessage(member.fullName)
+                            },
+                        )
                         if (index != family.members.lastIndex) {
                             HorizontalDivider(color = Color(0xFFF0ECF4))
                         }
@@ -195,6 +330,60 @@ fun FamilyDetailScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ActionsPanel(
+    onSendMessage: () -> Unit,
+    onShareFamilyLink: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
+    ) {
+        Column {
+            ActionRow(
+                title = "Send Message",
+                subtitle = "Broadcast a message to your family members",
+                onClick = onSendMessage,
+            )
+            HorizontalDivider(color = Color(0xFFF0ECF4))
+            ActionRow(
+                title = "Share Family Link",
+                subtitle = "Open Android Sharesheet with your deep link",
+                onClick = onShareFamilyLink,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ActionRow(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        border = null,
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(vertical = 6.dp),
+        ) {
+            Text(text = title, color = Color(0xFF1E1D26), fontWeight = FontWeight.SemiBold)
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(text = subtitle, color = Color(0xFF7A7689), style = MaterialTheme.typography.bodySmall)
+        }
+        Text(">", color = Color(0xFFB5AFBC), fontWeight = FontWeight.Bold)
     }
 }
 
@@ -235,19 +424,17 @@ private fun FamilyInfoPanel(
                         color = Color(0xFF1E1D26),
                     )
                 }
-                Column(horizontalAlignment = Alignment.End) {
-                    IconButton(
-                        onClick = {
-                            clipboardManager.setText(AnnotatedString(familyCode))
-                            Toast.makeText(context, "Invite code copied", Toast.LENGTH_SHORT).show()
-                        },
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_copy),
-                            contentDescription = "Copy invite code",
-                            tint = Color(0xFF1A5FA8),
-                        )
-                    }
+                IconButton(
+                    onClick = {
+                        clipboardManager.setText(AnnotatedString(familyCode))
+                        Toast.makeText(context, "Invite code copied", Toast.LENGTH_SHORT).show()
+                    },
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_copy),
+                        contentDescription = "Copy invite code",
+                        tint = Color(0xFF1A5FA8),
+                    )
                 }
             }
         } else {
@@ -274,8 +461,8 @@ private fun FamilyInfoPanel(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF1565C0)
-                    )
+                        containerColor = Color(0xFF1565C0),
+                    ),
                 ) {
                     Text("Join this family")
                 }
@@ -309,6 +496,7 @@ private fun SectionLabel(
 private fun MemberRow(
     member: FamilyMemberDto,
     revealDetails: Boolean,
+    onSendGreeting: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -345,6 +533,11 @@ private fun MemberRow(
                     color = Color(0xFF666373),
                     modifier = Modifier.blur(8.dp),
                 )
+            }
+        }
+        if (revealDetails && member.id != null) {
+            OutlinedButton(onClick = onSendGreeting) {
+                Text("Greet")
             }
         }
     }
@@ -416,4 +609,17 @@ private fun String.toAbsoluteImageUrl(): String {
     } else {
         "https://mad.labpro.hmif.dev${if (startsWith("/")) this else "/$this"}"
     }
+}
+
+private fun defaultGreetingMessage(fullName: String = "there"): String {
+    val firstName = firstNameOf(fullName)
+    return when {
+        LocalTime.now().hour < 12 -> "Good Morning, $firstName!"
+        LocalTime.now().hour < 18 -> "Good Afternoon, $firstName!"
+        else -> "Good Night, $firstName!"
+    }
+}
+
+private fun firstNameOf(fullName: String): String {
+    return fullName.split(" ").firstOrNull().orEmpty().ifBlank { "there" }
 }
