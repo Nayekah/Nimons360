@@ -48,6 +48,8 @@ data class UiState(
     val editNameInput: String = "",
     val feedbackMessage: String? = null,
     val networkStatus: NetworkStatus = NetworkStatus(isConnected = false, type = ConnectionType.NONE),
+    val pendingDeepLinkFamilyId: Int? = null,
+    val pendingDeepLinkFamilyCode: String = "",
 )
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
@@ -164,6 +166,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openFamilyDetail() {
         _uiState.update { it.copy(screen = AppScreen.FAMILY_DETAIL) }
+    }
+
+    fun handleDeepLink(familyId: Int, code: String) {
+        _uiState.update {
+            it.copy(
+                pendingDeepLinkFamilyId = familyId,
+                pendingDeepLinkFamilyCode = code,
+                screen = AppScreen.FAMILY_DETAIL,
+            )
+        }
+    }
+
+    fun consumeDeepLink() {
+        _uiState.update {
+            it.copy(pendingDeepLinkFamilyId = null, pendingDeepLinkFamilyCode = "")
+        }
     }
 
     fun backToMainFromSubScreen() {

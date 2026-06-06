@@ -37,6 +37,7 @@ data class FamilyUiState(
     val joinDialogVisible: Boolean = false,
     val leaveDialogVisible: Boolean = false,
     val joinFamilyCodeInput: String = "",
+    val pendingDeepLinkJoinCode: String = "",
     val familiesFilter: FamiliesFilter = FamiliesFilter.ALL,
     val familySearchQuery: String = "",
     val appliedFamilySearchQuery: String = "",
@@ -147,11 +148,13 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         if (uiState.value.currentFamilyDetail?.isMember != false) {
             return
         }
+        val pendingCode = uiState.value.pendingDeepLinkJoinCode
         _uiState.update {
             it.copy(
                 joinDialogVisible = true,
                 leaveDialogVisible = false,
-                joinFamilyCodeInput = "",
+                joinFamilyCodeInput = pendingCode.ifBlank { "" },
+                pendingDeepLinkJoinCode = "",
             )
         }
     }
@@ -488,6 +491,34 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                         leaveDialogVisible = false,
                         joinFamilyCodeInput = "",
                         shouldNavigateToFamilyDetail = true,
+                    )
+                }
+            }.onFailure { throwable ->
+                handleFailure(throwable)
+            }
+        }
+    }
+
+    fun openFamilyDetailFromDeepLink(familyId: Int, code: String) {
+        if (!isOnline()) {
+            setFeedback("No internet connection. Please reconnect and try again.")
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(loading = true, feedbackMessage = null) }
+            runCatching {
+                familyRepository.getFamilyDetail(familyId)
+            }.onSuccess { family ->
+                _uiState.update {
+                    it.copy(
+                        loading = false,
+                        currentFamilyDetail = family,
+                        joinDialogVisible = false,
+                        leaveDialogVisible = false,
+                        joinFamilyCodeInput = "",
+                        pendingDeepLinkJoinCode = code,
+                        shouldNavigateToFamilyDetail = false,
                     )
                 }
             }.onFailure { throwable ->
