@@ -13,19 +13,23 @@ import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 
 private val LightColorScheme = lightColorScheme(
-    primary = Purple40,
-    secondary = PurpleGrey40,
-    tertiary = Pink40
-
-    /* Other default colors to override
-    background = Color(0xFFFFFBFE),
-    surface = Color(0xFFFFFBFE),
+    primary = BluePrimary,
     onPrimary = Color.White,
+    primaryContainer = BluePrimaryContainer,
+    onPrimaryContainer = Color(0xFF0E3B6D),
+    secondary = BlueSecondary,
     onSecondary = Color.White,
+    secondaryContainer = Color(0xFFE8F1FD),
+    onSecondaryContainer = Color(0xFF11385E),
+    tertiary = BlueSurfaceTint,
     onTertiary = Color.White,
+    background = AppSurface,
     onBackground = Color(0xFF1C1B1F),
+    surface = AppSurface,
     onSurface = Color(0xFF1C1B1F),
-    */
+    surfaceVariant = AppSurfaceVariant,
+    onSurfaceVariant = Color(0xFF5F6B7A),
+    outline = AppOutline,
 )
 
 private val AppStatusBarColor = Color(0xFFF8F7FA)

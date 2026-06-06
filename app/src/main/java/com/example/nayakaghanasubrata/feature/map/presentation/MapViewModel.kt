@@ -2,34 +2,33 @@ package com.example.nayakaghanasubrata.feature.map.presentation
 
 import android.app.Application
 import android.content.Context
-import android.content.Intent
-import android.content.IntentFilter
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
-import android.os.BatteryManager
 import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.nayakaghanasubrata.core.battery.BatteryStatusMonitor
+import com.example.nayakaghanasubrata.core.network.ConnectionType
+import com.example.nayakaghanasubrata.core.network.NetworkMonitor
 import com.example.nayakaghanasubrata.core.session.SessionManager
 import com.example.nayakaghanasubrata.core.websocket.WebSocketManager
-import com.example.nayakaghanasubrata.core.websocket.WsUpdatePresencePayload
 import com.example.nayakaghanasubrata.feature.family.data.FamilyRepository
+import com.example.nayakaghanasubrata.feature.map.background.PresenceSyncCoordinator
 import com.example.nayakaghanasubrata.feature.map.data.local.FavoriteLocationRepository
+import com.example.nayakaghanasubrata.feature.map.data.local.LocationHistoryRepository
+import com.example.nayakaghanasubrata.feature.notification.data.NotificationRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 private const val TAG = "MapViewModel"
-private const val PRESENCE_INTERVAL_MS = 1000L
 private const val STALE_THRESHOLD_MS = 5000L
 
 class MapViewModel(application: Application) : AndroidViewModel(application), SensorEventListener {
@@ -39,6 +38,10 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
     private val wsManager = WebSocketManager.getInstance()
     private val familyRepository = FamilyRepository(sessionManager)
     private val favoriteLocationRepository = FavoriteLocationRepository(context)
+    private val locationHistoryRepository = LocationHistoryRepository(context)
+    private val batteryStatusMonitor = BatteryStatusMonitor(context)
+    private val networkMonitor = NetworkMonitor(context)
+    private val notificationRepository = NotificationRepository(sessionManager)
 
     private val _uiState = MutableStateFlow(MapUiState())
     val uiState: StateFlow<MapUiState> = _uiState.asStateFlow()
@@ -48,12 +51,12 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
     private val rotationMatrix = FloatArray(9)
     private val orientationAngles = FloatArray(3)
 
-    private var presenceJob: Job? = null
     private var staleCleanupJob: Job? = null
     private var sessionInitialized = false
 
     var currentUserName: String = "Me"
     var currentUserEmail: String = ""
+    var currentUserProfileImageUrl: String? = null
     var token: String? = null
 
     init {
@@ -61,10 +64,15 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
         loadFavoriteLocations()
         observePresenceUpdates()
         startStaleCleanup()
+        observeBatteryStatus()
+        observeNetworkStatus()
     }
 
     fun onPermissionGranted() {
         _uiState.update { it.copy(locationPermissionGranted = true) }
+        viewModelScope.launch {
+            PresenceSyncCoordinator.sync(context)
+        }
     }
 
     fun onLocationUpdated(lat: Double, lng: Double) {
@@ -74,6 +82,15 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
                 currentLng = lng,
                 hasLocationFix = true,
             )
+        }
+        viewModelScope.launch {
+            runCatching {
+                locationHistoryRepository.recordLocation(
+                    latitude = lat,
+                    longitude = lng,
+                    recordedAtMillis = System.currentTimeMillis(),
+                )
+            }.onFailure { Log.e(TAG, "Failed to record location history", it) }
         }
     }
 
@@ -98,6 +115,56 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
 
     fun onDismissMarkerInfo() {
         _uiState.update { it.copy(selectedMarker = null) }
+    }
+
+    fun consumeErrorMessage() {
+        _uiState.update { it.copy(errorMessage = null) }
+    }
+
+    fun sendGreetingToSelectedMarker(message: String) {
+        val state = _uiState.value
+        val marker = state.selectedMarker
+        val targetUserId = marker?.userId
+
+        if (marker == null || marker.isCurrentUser || targetUserId == null) {
+            _uiState.update { it.copy(errorMessage = "Member tujuan tidak valid untuk greeting.") }
+            return
+        }
+
+        val familyIds = state.memberFamilyIds[targetUserId].orEmpty()
+        val familyId = when {
+            state.selectedFamilyId != 0 && familyIds.contains(state.selectedFamilyId) -> state.selectedFamilyId
+            familyIds.isNotEmpty() -> familyIds.first()
+            else -> 0
+        }
+
+        if (familyId == 0) {
+            _uiState.update { it.copy(errorMessage = "Tidak ada family bersama untuk mengirim greeting.") }
+            return
+        }
+
+        val sanitizedMessage = message.trim()
+        if (sanitizedMessage.length !in 3..200) {
+            _uiState.update { it.copy(errorMessage = "Greeting harus berisi 3 sampai 200 karakter.") }
+            return
+        }
+
+        viewModelScope.launch {
+            runCatching {
+                notificationRepository.sendGreeting(
+                    familyId = familyId,
+                    targetUserId = targetUserId,
+                    message = sanitizedMessage,
+                )
+            }.onSuccess { sent ->
+                _uiState.update {
+                    it.copy(errorMessage = if (sent) "Greeting berhasil dikirim." else "Greeting belum berhasil dikirim.")
+                }
+            }.onFailure { throwable ->
+                Log.e(TAG, "Failed to send map greeting", throwable)
+                _uiState.update { it.copy(errorMessage = "Gagal mengirim greeting sekarang.") }
+            }
+        }
     }
 
     fun addFavoriteLocation(
@@ -166,48 +233,21 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
         viewModelScope.launch {
             currentUserName = sessionManager.getUserName() ?: "Me"
             currentUserEmail = sessionManager.getUserEmail() ?: ""
+            currentUserProfileImageUrl = sessionManager.getUserProfileImageUrl()
             token = sessionManager.getTokenOnce()
             ensureWebSocketConnected()
         }
     }
 
     fun startSendingPresence() {
-        presenceJob?.cancel()
-        presenceJob = viewModelScope.launch {
-            while (isActive) {
-                val state = _uiState.value
-                val battery = readBatteryLevel()
-                val internet = readInternetStatus()
-                _uiState.update { it.copy(batteryLevel = battery.first, isCharging = battery.second, internetStatus = internet) }
-
-                if (!state.hasLocationFix) {
-                    delay(PRESENCE_INTERVAL_MS)
-                    continue
-                }
-
-                if (ensureWebSocketConnected()) {
-                    val payload = WsUpdatePresencePayload(
-                        name = currentUserName.ifBlank { "Me" },
-                        latitude = state.currentLat,
-                        longitude = state.currentLng,
-                        rotation = state.currentRotation,
-                        batteryLevel = battery.first,
-                        isCharging = battery.second,
-                        internetStatus = internet
-                    )
-                    val sent = wsManager.sendPresence(payload)
-                    if (!sent && ensureWebSocketConnected()) {
-                        wsManager.sendPresence(payload)
-                    }
-                }
-                delay(PRESENCE_INTERVAL_MS)
-            }
+        viewModelScope.launch {
+            ensureWebSocketConnected()
+            PresenceSyncCoordinator.sync(context)
         }
     }
 
     fun stopSendingPresence() {
-        presenceJob?.cancel()
-        presenceJob = null
+        // Background presence is owned by PresenceSyncService and user preference.
     }
 
     fun registerOrientationSensor() {
@@ -281,13 +321,13 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
 
     private fun observePresenceUpdates() {
         viewModelScope.launch {
-            wsManager.presenceUpdates.collect { payload ->
+            wsManager.presenceUpdates.collectLatest { payload ->
                 if (
                     payload.email.isNotBlank() &&
                     currentUserEmail.isNotBlank() &&
                     payload.email.equals(currentUserEmail, ignoreCase = true)
                 ) {
-                    return@collect
+                    return@collectLatest
                 }
                 val marker = MemberMarker(
                     userId = payload.userId,
@@ -299,7 +339,8 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
                     batteryLevel = payload.batteryLevel,
                     isCharging = payload.isCharging,
                     internetStatus = payload.internetStatus,
-                    lastUpdatedMs = System.currentTimeMillis()
+                    profileImageUrl = payload.profileImageUrl,
+                    lastUpdatedMs = System.currentTimeMillis(),
                 )
                 _uiState.update { state ->
                     val updated = state.memberMarkers.toMutableMap()
@@ -337,26 +378,34 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
         }
     }
 
-    private fun readBatteryLevel(): Pair<Int, Boolean> {
-        val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-        val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
-        val pct = if (level >= 0 && scale > 0) (level * 100 / scale) else 0
-        val plugged = intent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
-        return Pair(pct, plugged != 0)
+    private fun observeBatteryStatus() {
+        viewModelScope.launch {
+            batteryStatusMonitor.observe().collectLatest { status ->
+                _uiState.update {
+                    it.copy(
+                        batteryLevel = status.levelPercent,
+                        isCharging = status.isCharging,
+                    )
+                }
+            }
+        }
     }
 
-    private fun readInternetStatus(): String {
-        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return "mobile"
-        return if (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) "wifi" else "mobile"
+    private fun observeNetworkStatus() {
+        viewModelScope.launch {
+            networkMonitor.status.collectLatest { status ->
+                _uiState.update {
+                    it.copy(
+                        internetStatus = if (status.type == ConnectionType.WIFI) "wifi" else "mobile",
+                    )
+                }
+            }
+        }
     }
 
     override fun onCleared() {
         super.onCleared()
-        presenceJob?.cancel()
         staleCleanupJob?.cancel()
         unregisterOrientationSensor()
-        wsManager.disconnect()
     }
 }

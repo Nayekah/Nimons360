@@ -1,6 +1,7 @@
 package com.example.nayakaghanasubrata.feature.family.presentation
 
 import android.app.Application
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.nayakaghanasubrata.core.network.ConnectionType
@@ -16,6 +17,7 @@ import com.example.nayakaghanasubrata.core.network.SessionExpiredException
 import com.example.nayakaghanasubrata.core.session.SessionManager
 import com.example.nayakaghanasubrata.feature.family.data.FamilyRepository
 import com.example.nayakaghanasubrata.feature.family.data.local.PinnedFamilyRepository
+import com.example.nayakaghanasubrata.feature.notification.data.NotificationRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -61,6 +63,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
     private val familyRepository = FamilyRepository(sessionManager)
     private val pinnedFamilyRepository = PinnedFamilyRepository(application.applicationContext)
     private val networkMonitor = NetworkMonitor(application.applicationContext)
+    private val notificationRepository = NotificationRepository(sessionManager)
 
     private val _uiState = MutableStateFlow(FamilyUiState())
     val uiState: StateFlow<FamilyUiState> = _uiState.asStateFlow()
@@ -93,6 +96,11 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
 
         if (name.isBlank()) {
             setFeedback("Please give your family a name.")
+            return
+        }
+
+        if (name.length !in 3..40 || !name.matches(Regex("^[A-Za-z0-9 ]+$"))) {
+            setFeedback("Family name must be 3-40 characters and use letters, numbers, or spaces only.")
             return
         }
 
@@ -200,6 +208,11 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
 
         if (name.isBlank()) {
             setFeedback("Please give your family a name.")
+            return
+        }
+
+        if (name.length !in 3..40 || !name.matches(Regex("^[A-Za-z0-9 ]+$"))) {
+            setFeedback("Family name must be 3-40 characters and use letters, numbers, or spaces only.")
             return
         }
 
@@ -527,6 +540,82 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun sendFamilyBroadcast(message: String) {
+        val family = uiState.value.currentFamilyDetail
+        val sanitizedMessage = message.trim()
+
+        if (family == null || !family.isMember) {
+            setFeedback("Kamu harus menjadi anggota family untuk mengirim pesan.")
+            return
+        }
+
+        if (!isOnline()) {
+            setFeedback("No internet connection. Please reconnect and try again.")
+            return
+        }
+
+        if (sanitizedMessage.length !in 3..200) {
+            setFeedback("Pesan harus berisi 3 sampai 200 karakter.")
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(loading = true, feedbackMessage = null) }
+            runCatching {
+                notificationRepository.sendFamilyNotification(family.id, sanitizedMessage)
+            }.onSuccess { sent ->
+                _uiState.update {
+                    it.copy(
+                        loading = false,
+                        feedbackMessage = if (sent) "Pesan family berhasil dikirim." else "Pesan belum berhasil dikirim.",
+                    )
+                }
+            }.onFailure { throwable ->
+                handleFailure(throwable)
+            }
+        }
+    }
+
+    fun sendGreetingToMember(targetUserId: Int, message: String) {
+        val family = uiState.value.currentFamilyDetail
+        val sanitizedMessage = message.trim()
+
+        if (family == null || !family.isMember) {
+            setFeedback("Kamu harus menjadi anggota family untuk mengirim greeting.")
+            return
+        }
+
+        if (!isOnline()) {
+            setFeedback("No internet connection. Please reconnect and try again.")
+            return
+        }
+
+        if (sanitizedMessage.length !in 3..200) {
+            setFeedback("Greeting harus berisi 3 sampai 200 karakter.")
+            return
+        }
+
+        viewModelScope.launch {
+            _uiState.update { it.copy(loading = true, feedbackMessage = null) }
+            runCatching {
+                notificationRepository.sendGreeting(
+                    familyId = family.id,
+                    targetUserId = targetUserId,
+                    message = sanitizedMessage,
+                )
+            }.onSuccess { sent ->
+                _uiState.update {
+                    it.copy(
+                        loading = false,
+                        feedbackMessage = if (sent) "Greeting berhasil dikirim." else "Greeting belum berhasil dikirim.",
+                    )
+                }
+            }.onFailure { throwable ->
+                handleFailure(throwable)
+            }
+        }
+    }
+
     fun consumeFeedback() {
         _uiState.update { it.copy(feedbackMessage = null) }
     }
@@ -588,12 +677,13 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
             }
 
             else -> {
+                Log.e(TAG, "FamilyViewModel request failed", throwable)
                 _uiState.update {
                     it.copy(
                         loading = false,
                         homeRefreshing = false,
                         familiesRefreshing = false,
-                        feedbackMessage = throwable.message ?: "Request failed",
+                        feedbackMessage = "We couldn't finish that request right now. Please try again.",
                     )
                 }
             }
@@ -756,5 +846,9 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun String.firstInitialOrNull(): String? {
         return firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString()
+    }
+
+    companion object {
+        private const val TAG = "FamilyViewModel"
     }
 }

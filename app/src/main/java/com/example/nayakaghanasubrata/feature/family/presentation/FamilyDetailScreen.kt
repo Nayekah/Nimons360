@@ -3,9 +3,12 @@ package com.example.nayakaghanasubrata.feature.family.presentation
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.view.View
+import android.widget.ImageView
 import android.widget.Toast
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -41,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,6 +60,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
 import com.example.nayakaghanasubrata.R
 import com.example.nayakaghanasubrata.core.network.FamilyDetailDto
@@ -67,7 +73,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.net.URL
+import java.time.LocalTime
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FamilyDetailScreen(
     family: FamilyDetailDto,
@@ -81,13 +90,19 @@ fun FamilyDetailScreen(
     onOpenLeaveDialog: () -> Unit,
     onDismissLeaveDialog: () -> Unit,
     onLeaveFamily: () -> Unit,
-    onSendMessageClick: () -> Unit = {},
+    onSendFamilyBroadcast: (String) -> Unit,
+    onSendGreetingToMember: (Int, String) -> Unit,
 ) {
     val iconRes = FamilyIconCatalog.fromUrl(family.iconUrl)?.drawableResId ?: R.drawable.family_icon_1
     val context = LocalContext.current
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var showQrSheet by remember { mutableStateOf(false) }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    var manualMessageSheetVisible by rememberSaveable { mutableStateOf(false) }
+    var manualMessage by rememberSaveable { mutableStateOf("") }
+    var greetingMemberId by rememberSaveable { mutableStateOf<Int?>(null) }
+    var greetingMemberName by rememberSaveable { mutableStateOf("") }
+    var greetingMessage by rememberSaveable { mutableStateOf(defaultGreetingMessage()) }
     val scope = rememberCoroutineScope()
     val contentHorizontalPadding = if (isLandscape) 12.dp else 20.dp
 
@@ -141,6 +156,93 @@ fun FamilyDetailScreen(
             },
             onDismiss = { showQrSheet = false; qrBitmap = null },
         )
+    }
+
+    if (manualMessageSheetVisible) {
+        ModalBottomSheet(onDismissRequest = { manualMessageSheetVisible = false }) {
+            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+                Text("Send family broadcast", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(12.dp))
+                OutlinedTextField(
+                    value = manualMessage,
+                    onValueChange = { manualMessage = it.take(200) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Message") },
+                    minLines = 3,
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(
+                        onClick = {
+                            onSendFamilyBroadcast(manualMessage)
+                            manualMessageSheetVisible = false
+                            manualMessage = ""
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Send")
+                    }
+                    OutlinedButton(
+                        onClick = { manualMessageSheetVisible = false },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Cancel")
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+        }
+    }
+
+    if (greetingMemberId != null) {
+        ModalBottomSheet(onDismissRequest = { greetingMemberId = null }) {
+            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+                Text("Send greeting", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Spacer(modifier = Modifier.height(6.dp))
+                Text("Send a quick message to $greetingMemberName.", color = Color(0xFF5C5870))
+                Spacer(modifier = Modifier.height(12.dp))
+                listOf(
+                    "Good Morning, ${firstNameOf(greetingMemberName)}!",
+                    "Good Afternoon, ${firstNameOf(greetingMemberName)}!",
+                    "Good Night, ${firstNameOf(greetingMemberName)}!",
+                ).forEach { quickMessage ->
+                    OutlinedButton(
+                        onClick = { greetingMessage = quickMessage },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(quickMessage)
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+                OutlinedTextField(
+                    value = greetingMessage,
+                    onValueChange = { greetingMessage = it.take(200) },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Greeting message") },
+                    minLines = 2,
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(
+                        onClick = {
+                            greetingMemberId?.let { onSendGreetingToMember(it, greetingMessage) }
+                            greetingMemberId = null
+                            greetingMessage = defaultGreetingMessage(greetingMemberName)
+                        },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Send")
+                    }
+                    OutlinedButton(
+                        onClick = { greetingMemberId = null },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text("Cancel")
+                    }
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+        }
     }
 
     Column(
@@ -217,7 +319,7 @@ fun FamilyDetailScreen(
                     if (family.isMember) {
                         Spacer(modifier = Modifier.height(16.dp))
                         FamilyActionRow(
-                            onSendMessageClick = onSendMessageClick,
+                            onSendMessageClick = { manualMessageSheetVisible = true },
                             onShareFamilyLink = { shareFamilyLink(context, family.id, family.familyCode ?: "") },
                             onShareQrClick = {
                                 scope.launch {
@@ -254,7 +356,15 @@ fun FamilyDetailScreen(
                             modifier = Modifier.verticalScroll(rememberScrollState())
                         ) {
                             family.members.forEachIndexed { index, member ->
-                                MemberRow(member = member, revealDetails = family.isMember)
+                                MemberRow(
+                                    member = member,
+                                    revealDetails = family.isMember,
+                                    onSendGreeting = {
+                                        greetingMemberId = member.id
+                                        greetingMemberName = member.fullName
+                                        greetingMessage = defaultGreetingMessage(member.fullName)
+                                    },
+                                )
                                 if (index != family.members.lastIndex) {
                                     HorizontalDivider(color = Color(0xFFF0ECF4))
                                 }
@@ -292,7 +402,7 @@ fun FamilyDetailScreen(
                 if (family.isMember) {
                     Spacer(modifier = Modifier.height(16.dp))
                     FamilyActionRow(
-                        onSendMessageClick = onSendMessageClick,
+                        onSendMessageClick = { manualMessageSheetVisible = true },
                         onShareFamilyLink = { shareFamilyLink(context, family.id, family.familyCode ?: "") },
                         onShareQrClick = {
                             scope.launch {
@@ -330,7 +440,15 @@ fun FamilyDetailScreen(
                         modifier = Modifier.verticalScroll(rememberScrollState())
                     ) {
                         family.members.forEachIndexed { index, member ->
-                            MemberRow(member = member, revealDetails = family.isMember)
+                            MemberRow(
+                                member = member,
+                                revealDetails = family.isMember,
+                                onSendGreeting = {
+                                    greetingMemberId = member.id
+                                    greetingMemberName = member.fullName
+                                    greetingMessage = defaultGreetingMessage(member.fullName)
+                                },
+                            )
                             if (index != family.members.lastIndex) {
                                 HorizontalDivider(color = Color(0xFFF0ECF4))
                             }
@@ -352,172 +470,6 @@ fun FamilyDetailScreen(
                         )
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FamilyInfoPanel(
-    family: FamilyDetailDto,
-    onOpenJoinDialog: () -> Unit,
-) {
-    val clipboardManager = LocalClipboardManager.current
-    val context = LocalContext.current
-
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
-    ) {
-        if (family.isMember && !family.familyCode.isNullOrBlank()) {
-            val familyCode = family.familyCode
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Invite Code",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFF6A6777),
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = family.familyCode,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color(0xFF1E1D26),
-                    )
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    IconButton(
-                        onClick = {
-                            clipboardManager.setText(AnnotatedString(familyCode))
-                            Toast.makeText(context, "Invite code copied", Toast.LENGTH_SHORT).show()
-                        },
-                    ) {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_copy),
-                            contentDescription = "Copy invite code",
-                            tint = Color(0xFF1A5FA8),
-                        )
-                    }
-                }
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 16.dp),
-            ) {
-                Text(
-                    text = "Want to join this family?",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Medium,
-                    color = Color(0xFF1E1D26),
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Ask a member for the 6-character code, then join from here.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFF666373),
-                )
-                Spacer(modifier = Modifier.height(14.dp))
-                Button(
-                    onClick = onOpenJoinDialog,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF1565C0)
-                    )
-                ) {
-                    Text("Join this family")
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SectionLabel(
-    title: String,
-    subtitle: String = "",
-) {
-    Column {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = Color(0xFF1E1D26),
-        )
-        if (subtitle.isNotBlank()) {
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFF5C5870),
-            )
-        }
-    }
-}
-
-@Composable
-private fun MemberRow(
-    member: FamilyMemberDto,
-    revealDetails: Boolean,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Surface(
-            color = if (revealDetails) Color(0xFFEAF1FB) else Color(0xFFE9E6F0),
-            shape = CircleShape,
-            modifier = Modifier.size(42.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(
-                    text = member.fullName.firstOrNull()?.uppercaseChar()?.toString() ?: "?",
-                    color = Color(0xFF4F678A),
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            if (revealDetails) {
-                Text(
-                    text = member.fullName,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Color(0xFF1E1D26),
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = member.email,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF666373),
-                )
-            } else {
-                Text(
-                    text = member.fullName,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Color(0xFF1E1D26),
-                    modifier = Modifier.blur(8.dp),
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = member.email,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF666373),
-                    modifier = Modifier.blur(8.dp),
-                )
             }
         }
     }
@@ -660,4 +612,242 @@ private fun QrCodeSheet(
             Spacer(modifier = Modifier.height(20.dp))
         }
     }
+}
+
+@Composable
+private fun FamilyInfoPanel(
+    family: FamilyDetailDto,
+    onOpenJoinDialog: () -> Unit,
+) {
+    val clipboardManager = LocalClipboardManager.current
+    val context = LocalContext.current
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
+    ) {
+        if (family.isMember && !family.familyCode.isNullOrBlank()) {
+            val familyCode = family.familyCode
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Invite Code",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = Color(0xFF6A6777),
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = family.familyCode,
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = Color(0xFF1E1D26),
+                    )
+                }
+                IconButton(
+                    onClick = {
+                        clipboardManager.setText(AnnotatedString(familyCode))
+                        Toast.makeText(context, "Invite code copied", Toast.LENGTH_SHORT).show()
+                    },
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_copy),
+                        contentDescription = "Copy invite code",
+                        tint = Color(0xFF1A5FA8),
+                    )
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 16.dp),
+            ) {
+                Text(
+                    text = "Want to join this family?",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Medium,
+                    color = Color(0xFF1E1D26),
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = "Ask a member for the 6-character code, then join from here.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color(0xFF666373),
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                Button(
+                    onClick = onOpenJoinDialog,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF1565C0),
+                    ),
+                ) {
+                    Text("Join this family")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(
+    title: String,
+    subtitle: String = "",
+) {
+    Column {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = Color(0xFF1E1D26),
+        )
+        if (subtitle.isNotBlank()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFF5C5870),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MemberRow(
+    member: FamilyMemberDto,
+    revealDetails: Boolean,
+    onSendGreeting: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        MemberAvatar(member = member, revealDetails = revealDetails)
+        Column(modifier = Modifier.weight(1f)) {
+            if (revealDetails) {
+                Text(
+                    text = member.fullName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color(0xFF1E1D26),
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = member.email,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF666373),
+                )
+            } else {
+                Text(
+                    text = member.fullName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color(0xFF1E1D26),
+                    modifier = Modifier.blur(8.dp),
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = member.email,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF666373),
+                    modifier = Modifier.blur(8.dp),
+                )
+            }
+        }
+        if (revealDetails && member.id != null) {
+            OutlinedButton(onClick = onSendGreeting) {
+                Text("Greet")
+            }
+        }
+    }
+}
+
+private fun MemberAvatar(
+    member: FamilyMemberDto,
+    revealDetails: Boolean,
+) {
+    val imageUrl = member.profileImageUrl?.trim().orEmpty()
+    if (imageUrl.isNotBlank()) {
+        AndroidView(
+            factory = { context ->
+                ImageView(context).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    contentDescription = "${member.fullName} profile photo"
+                }
+            },
+            update = { imageView ->
+                imageView.loadRemoteProfileImage(imageUrl)
+            },
+            modifier = Modifier.size(42.dp),
+        )
+    } else {
+        Surface(
+            color = if (revealDetails) Color(0xFFEAF1FB) else Color(0xFFE9E6F0),
+            shape = CircleShape,
+            modifier = Modifier.size(42.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text = member.fullName.firstOrNull()?.uppercaseChar()?.toString() ?: "?",
+                    color = Color(0xFF4F678A),
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+private fun ImageView.loadRemoteProfileImage(rawUrl: String) {
+    val resolvedUrl = rawUrl.toAbsoluteImageUrl()
+    if (tag == resolvedUrl) return
+    tag = resolvedUrl
+    visibility = View.VISIBLE
+    setImageDrawable(null)
+    Thread {
+        val bitmap = runCatching {
+            val connection = URL(resolvedUrl).openConnection().apply {
+                connectTimeout = 5_000
+                readTimeout = 5_000
+            }
+            connection.getInputStream().use { input ->
+                BitmapFactory.decodeStream(input)
+            }
+        }.getOrNull()
+        post {
+            if (tag == resolvedUrl && bitmap != null) {
+                setImageBitmap(bitmap)
+            }
+        }
+    }.start()
+}
+
+private fun String.toAbsoluteImageUrl(): String {
+    return if (startsWith("http://") || startsWith("https://")) {
+        this
+    } else {
+        "https://mad.labpro.hmif.dev${if (startsWith("/")) this else "/$this"}"
+    }
+}
+
+private fun defaultGreetingMessage(fullName: String = "there"): String {
+    val firstName = firstNameOf(fullName)
+    return when {
+        LocalTime.now().hour < 12 -> "Good Morning, $firstName!"
+        LocalTime.now().hour < 18 -> "Good Afternoon, $firstName!"
+        else -> "Good Night, $firstName!"
+    }
+}
+
+private fun firstNameOf(fullName: String): String {
+    return fullName.split(" ").firstOrNull().orEmpty().ifBlank { "there" }
 }

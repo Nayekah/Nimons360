@@ -98,6 +98,7 @@ paths:
                       nim: '13522084'
                       email: 13522084@std.stei.itb.ac.id
                       fullName: Dhafin Fawwaz Ikramullah
+                      profileImageUrl: https://mad.labpro.hmif.dev/uploads/13522084.png
                       createdAt: '2026-03-15T10:00:00Z'
                       updatedAt: '2026-03-15T10:00:00Z'
         '401':
@@ -135,6 +136,52 @@ paths:
                       nim: '13522084'
                       email: 13522084@std.stei.itb.ac.id
                       fullName: Labpro ITB
+                      profileImageUrl: https://mad.labpro.hmif.dev/uploads/13522084.png
+                      createdAt: '2026-03-15T10:00:00Z'
+                      updatedAt: '2026-03-16T08:30:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/me/photo:
+    post:
+      tags:
+        - Profile
+      summary: Upload current user profile photo
+      description: Uploads or replaces the current user's profile photo.
+      operationId: uploadProfilePhoto
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - photo
+              properties:
+                photo:
+                  type: string
+                  format: binary
+                  description: PNG or JPEG image, maximum 500 KB.
+      responses:
+        '200':
+          description: Profile photo uploaded successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfileResponse'
+              examples:
+                success:
+                  value:
+                    data:
+                      id: 12
+                      nim: '13522084'
+                      email: 13522084@std.stei.itb.ac.id
+                      fullName: Dhafin Fawwaz Ikramullah
+                      profileImageUrl: https://mad.labpro.hmif.dev/uploads/13522084.png
                       createdAt: '2026-03-15T10:00:00Z'
                       updatedAt: '2026-03-16T08:30:00Z'
         '400':
@@ -1014,6 +1061,11 @@ components:
           nullable: true
           description: Present for endpoints that expose the membership join timestamp.
           example: '2026-03-15T10:00:00Z'
+        profileImageUrl:
+          type: string
+          format: uri
+          nullable: true
+          example: https://mad.labpro.hmif.dev/uploads/13522084.png
 
     MaskedFamilyMember:
       type: object

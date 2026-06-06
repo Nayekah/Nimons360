@@ -19,6 +19,21 @@ data class UpdateMeRequest(
     val fullName: String,
 )
 
+data class SubscribeDeviceTokenRequest(
+    val fcmToken: String,
+)
+
+data class SendFamilyNotificationRequest(
+    val familyId: Int,
+    val message: String,
+)
+
+data class SendGreetingRequest(
+    val familyId: Int,
+    val targetUserId: Int,
+    val message: String,
+)
+
 data class CreateFamilyRequest(
     val name: String,
     val iconUrl: String,
@@ -44,6 +59,7 @@ data class UserDto(
     val nim: String,
     val email: String,
     val fullName: String,
+    val profileImageUrl: String? = null,
 )
 
 data class FamilyMemberDto(
@@ -51,11 +67,13 @@ data class FamilyMemberDto(
     val fullName: String,
     val email: String,
     val joinedAt: String? = null,
+    val profileImageUrl: String? = null,
 )
 
 data class DiscoverFamilyMemberDto(
     val fullName: String,
     val email: String,
+    val profileImageUrl: String? = null,
 )
 
 data class FamilyDetailDto(
@@ -93,6 +111,16 @@ data class JoinFamilyResultDto(
 
 data class LeaveFamilyResultDto(
     val left: Boolean,
+)
+
+data class SubscriptionResultDto(
+    val subscribed: Boolean? = null,
+    val unsubscribed: Boolean? = null,
+)
+
+data class NotificationSendResultDto(
+    val sent: Boolean? = null,
+    val delivered: Boolean? = null,
 )
 
 class SessionExpiredException : Exception("Session expired. Please login again.")
