@@ -1,5 +1,6 @@
 package com.example.nayakaghanasubrata.feature.home.presentation
 
+import android.content.res.Configuration
 import android.graphics.drawable.GradientDrawable
 import android.view.LayoutInflater
 import android.view.View
@@ -7,6 +8,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.util.TypedValue
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.viewinterop.AndroidViewBinding
 import androidx.core.content.ContextCompat
 import androidx.core.view.isVisible
@@ -27,6 +29,8 @@ fun HomeScreen(
     onDiscoverFamilyClick: (Int) -> Unit,
     onRefresh: () -> Unit,
 ) {
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+
     AndroidViewBinding(ViewHomeBinding::inflate) {
         val inflater = LayoutInflater.from(root.context)
 
@@ -45,9 +49,17 @@ fun HomeScreen(
             bindMemberBadges(itemBinding.memberBadgeContainer, family.memberInitials)
             itemBinding.root.setOnClickListener { onMyFamilyClick(family.id) }
 
-            val cardSpacing = if (index == myFamilies.lastIndex) 0 else root.context.dp(12)
-            val params = LinearLayout.LayoutParams(root.context.dp(164), LinearLayout.LayoutParams.WRAP_CONTENT)
-            params.marginEnd = cardSpacing
+            val params = if (isLandscape) {
+                val verticalSpacing = if (index == myFamilies.lastIndex) 0 else root.context.dp(12)
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    bottomMargin = verticalSpacing
+                }
+            } else {
+                val cardSpacing = if (index == myFamilies.lastIndex) 0 else root.context.dp(12)
+                LinearLayout.LayoutParams(root.context.dp(164), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    marginEnd = cardSpacing
+                }
+            }
             itemBinding.root.layoutParams = params
             myFamiliesContainer.addView(itemBinding.root)
         }

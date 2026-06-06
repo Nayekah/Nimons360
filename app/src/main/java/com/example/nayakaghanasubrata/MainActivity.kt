@@ -1,5 +1,6 @@
 package com.example.nayakaghanasubrata
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
@@ -37,5 +38,19 @@ class MainActivity : AppCompatActivity() {
                 )
             }
         }
+        handleDeepLink(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleDeepLink(intent)
+    }
+
+    private fun handleDeepLink(intent: Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme != "nimons360" || uri.host != "family") return
+        val familyId = uri.lastPathSegment?.toIntOrNull() ?: return
+        val code = uri.getQueryParameter("code") ?: ""
+        appViewModel.handleDeepLink(familyId, code)
     }
 }

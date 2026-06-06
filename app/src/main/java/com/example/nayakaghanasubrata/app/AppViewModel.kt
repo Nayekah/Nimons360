@@ -63,6 +63,8 @@ data class UiState(
     val shareLocationEnabled: Boolean = true,
     val feedbackMessage: String? = null,
     val networkStatus: NetworkStatus = NetworkStatus(isConnected = false, type = ConnectionType.NONE),
+    val pendingDeepLinkFamilyId: Int? = null,
+    val pendingDeepLinkFamilyCode: String = "",
 )
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
@@ -192,6 +194,22 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun openFamilyDetail() {
         _uiState.update { it.copy(screen = AppScreen.FAMILY_DETAIL) }
+    }
+
+    fun handleDeepLink(familyId: Int, code: String) {
+        _uiState.update {
+            it.copy(
+                pendingDeepLinkFamilyId = familyId,
+                pendingDeepLinkFamilyCode = code,
+                screen = AppScreen.FAMILY_DETAIL,
+            )
+        }
+    }
+
+    fun consumeDeepLink() {
+        _uiState.update {
+            it.copy(pendingDeepLinkFamilyId = null, pendingDeepLinkFamilyCode = "")
+        }
     }
 
     fun backToMainFromSubScreen() {
@@ -366,16 +384,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, feedbackMessage = null) }
-            runCatching {
-                profileRepository.getMe()
-            }.onSuccess { user ->
-                NotificationSubscriptionCoordinator.sync(getApplication())
-                PresenceSyncCoordinator.sync(getApplication())
-                _uiState.update {
+              runCatching {
+                  profileRepository.getMe()
+              }.onSuccess { user ->
+                  val targetScreen = if (uiState.value.screen == AppScreen.FAMILY_DETAIL) {
+                      AppScreen.FAMILY_DETAIL
+                  } else {
+                      AppScreen.HOME
+                  }
+                  NotificationSubscriptionCoordinator.sync(getApplication())
+                  PresenceSyncCoordinator.sync(getApplication())
+                  _uiState.update {
                     it.copy(
                         loading = false,
                         user = user,
-                        screen = AppScreen.HOME,
+                        screen = targetScreen,
                         selectedTab = MainTab.HOME,
                     )
                 }

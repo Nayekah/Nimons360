@@ -1,6 +1,8 @@
 package com.example.nayakaghanasubrata.feature.family.presentation
 
 import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.view.View
 import android.widget.ImageView
@@ -8,6 +10,7 @@ import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,28 +39,40 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.FileProvider
 import com.example.nayakaghanasubrata.R
 import com.example.nayakaghanasubrata.core.network.FamilyDetailDto
 import com.example.nayakaghanasubrata.core.network.FamilyMemberDto
 import com.example.nayakaghanasubrata.core.ui.AppConfirmationDialog
 import com.example.nayakaghanasubrata.core.ui.AppInputDialog
+import com.example.nayakaghanasubrata.core.ui.QrCodeGenerator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
 import java.net.URL
 import java.time.LocalTime
 
@@ -79,11 +95,16 @@ fun FamilyDetailScreen(
 ) {
     val iconRes = FamilyIconCatalog.fromUrl(family.iconUrl)?.drawableResId ?: R.drawable.family_icon_1
     val context = LocalContext.current
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    var showQrSheet by remember { mutableStateOf(false) }
+    var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var manualMessageSheetVisible by rememberSaveable { mutableStateOf(false) }
     var manualMessage by rememberSaveable { mutableStateOf("") }
     var greetingMemberId by rememberSaveable { mutableStateOf<Int?>(null) }
     var greetingMemberName by rememberSaveable { mutableStateOf("") }
     var greetingMessage by rememberSaveable { mutableStateOf(defaultGreetingMessage()) }
+    val scope = rememberCoroutineScope()
+    val contentHorizontalPadding = if (isLandscape) 12.dp else 20.dp
 
     if (joinDialogVisible) {
         AppInputDialog(
@@ -108,6 +129,32 @@ fun FamilyDetailScreen(
             onDismiss = onDismissLeaveDialog,
             isDestructive = true,
             badgeLabel = "Membership",
+        )
+    }
+
+    if (showQrSheet && qrBitmap != null) {
+        val bitmap = qrBitmap!!
+        QrCodeSheet(
+            bitmap = bitmap,
+            familyName = family.name,
+            onShare = {
+                scope.launch(Dispatchers.Default) {
+                    val file = File(context.cacheDir, "nimons360_qr.png")
+                    FileOutputStream(file).use { stream ->
+                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+                    }
+                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                    withContext(Dispatchers.Main) {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "image/png"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(Intent.createChooser(intent, "Share QR Code"))
+                    }
+                }
+            },
+            onDismiss = { showQrSheet = false; qrBitmap = null },
         )
     }
 
@@ -213,7 +260,10 @@ fun FamilyDetailScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 24.dp),
+                    .padding(
+                        horizontal = contentHorizontalPadding,
+                        vertical = 24.dp,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -251,82 +301,174 @@ fun FamilyDetailScreen(
             }
         }
 
-        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
-            FamilyInfoPanel(
-                family = family,
-                onOpenJoinDialog = onOpenJoinDialog,
-            )
-
-            if (family.isMember) {
-                Spacer(modifier = Modifier.height(20.dp))
-                SectionLabel(
-                    title = "Actions",
-                    subtitle = "Reach your family quickly from here",
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                ActionsPanel(
-                    onSendMessage = { manualMessageSheetVisible = true },
-                    onShareFamilyLink = {
-                        val deepLink = "nimons360://family/${family.id}?code=${family.familyCode.orEmpty()}"
-                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(
-                                Intent.EXTRA_TEXT,
-                                "Join ${family.name} on Nimons360.\n$deepLink",
-                            )
-                        }
-                        context.startActivity(Intent.createChooser(shareIntent, "Share Family Link"))
-                    },
-                )
-            }
-
-            Spacer(modifier = Modifier.height(22.dp))
-            SectionLabel(
-                title = "People in this family",
-                subtitle = if (family.isMember) {
-                    "Everyone in the group, in one place"
-                } else {
-                    "Some details stay hidden until you join"
-                },
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
+        if (isLandscape) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = contentHorizontalPadding,
+                        vertical = 18.dp,
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Column {
-                    family.members.forEachIndexed { index, member ->
-                        MemberRow(
-                            member = member,
-                            revealDetails = family.isMember,
-                            onSendGreeting = {
-                                greetingMemberId = member.id
-                                greetingMemberName = member.fullName
-                                greetingMessage = defaultGreetingMessage(member.fullName)
+                Column(modifier = Modifier.weight(1f)) {
+                    FamilyInfoPanel(
+                        family = family,
+                        onOpenJoinDialog = onOpenJoinDialog,
+                    )
+                    if (family.isMember) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        FamilyActionRow(
+                            onSendMessageClick = { manualMessageSheetVisible = true },
+                            onShareFamilyLink = { shareFamilyLink(context, family.id, family.familyCode ?: "") },
+                            onShareQrClick = {
+                                scope.launch {
+                                    val bitmap = withContext(Dispatchers.Default) {
+                                        val deepLink = "nimons360://family/${family.id}?code=${family.familyCode ?: ""}"
+                                        QrCodeGenerator.generate(deepLink)
+                                    }
+                                    qrBitmap = bitmap
+                                    showQrSheet = true
+                                }
                             },
                         )
-                        if (index != family.members.lastIndex) {
-                            HorizontalDivider(color = Color(0xFFF0ECF4))
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    SectionLabel(
+                        title = "People in this family",
+                        subtitle = if (family.isMember) {
+                            "Everyone in the group, in one place"
+                        } else {
+                            "Some details stay hidden until you join"
+                        },
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 320.dp),
+                        shape = RoundedCornerShape(22.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
+                    ) {
+                        Column(
+                            modifier = Modifier.verticalScroll(rememberScrollState())
+                        ) {
+                            family.members.forEachIndexed { index, member ->
+                                MemberRow(
+                                    member = member,
+                                    revealDetails = family.isMember,
+                                    onSendGreeting = {
+                                        greetingMemberId = member.id
+                                        greetingMemberName = member.fullName
+                                        greetingMessage = defaultGreetingMessage(member.fullName)
+                                    },
+                                )
+                                if (index != family.members.lastIndex) {
+                                    HorizontalDivider(color = Color(0xFFF0ECF4))
+                                }
+                            }
+                        }
+                    }
+                    if (family.isMember) {
+                        Spacer(modifier = Modifier.height(18.dp))
+                        OutlinedButton(
+                            onClick = onOpenLeaveDialog,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, Color(0xFFE4C7CC)),
+                        ) {
+                            Text(
+                                text = "Leave this family",
+                                color = Color(0xFFB12B2B),
+                            )
                         }
                     }
                 }
             }
+        } else {
+            Column(
+                modifier = Modifier.padding(
+                    horizontal = contentHorizontalPadding,
+                    vertical = 18.dp,
+                )
+            ) {
+                FamilyInfoPanel(
+                    family = family,
+                    onOpenJoinDialog = onOpenJoinDialog,
+                )
 
-            if (family.isMember) {
-                Spacer(modifier = Modifier.height(18.dp))
-                OutlinedButton(
-                    onClick = onOpenLeaveDialog,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, Color(0xFFE4C7CC)),
-                ) {
-                    Text(
-                        text = "Leave this family",
-                        color = Color(0xFFB12B2B),
+                if (family.isMember) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    FamilyActionRow(
+                        onSendMessageClick = { manualMessageSheetVisible = true },
+                        onShareFamilyLink = { shareFamilyLink(context, family.id, family.familyCode ?: "") },
+                        onShareQrClick = {
+                            scope.launch {
+                                val bitmap = withContext(Dispatchers.Default) {
+                                    val deepLink = "nimons360://family/${family.id}?code=${family.familyCode ?: ""}"
+                                    QrCodeGenerator.generate(deepLink)
+                                }
+                                qrBitmap = bitmap
+                                showQrSheet = true
+                            }
+                        },
                     )
+                }
+
+                Spacer(modifier = Modifier.height(22.dp))
+                SectionLabel(
+                    title = "People in this family",
+                    subtitle = if (family.isMember) {
+                        "Everyone in the group, in one place"
+                    } else {
+                        "Some details stay hidden until you join"
+                    },
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 400.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
+                ) {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState())
+                    ) {
+                        family.members.forEachIndexed { index, member ->
+                            MemberRow(
+                                member = member,
+                                revealDetails = family.isMember,
+                                onSendGreeting = {
+                                    greetingMemberId = member.id
+                                    greetingMemberName = member.fullName
+                                    greetingMessage = defaultGreetingMessage(member.fullName)
+                                },
+                            )
+                            if (index != family.members.lastIndex) {
+                                HorizontalDivider(color = Color(0xFFF0ECF4))
+                            }
+                        }
+                    }
+                }
+
+                if (family.isMember) {
+                    Spacer(modifier = Modifier.height(18.dp))
+                    OutlinedButton(
+                        onClick = onOpenLeaveDialog,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, Color(0xFFE4C7CC)),
+                    ) {
+                        Text(
+                            text = "Leave this family",
+                            color = Color(0xFFB12B2B),
+                        )
+                    }
                 }
             }
         }
@@ -334,56 +476,141 @@ fun FamilyDetailScreen(
 }
 
 @Composable
-private fun ActionsPanel(
-    onSendMessage: () -> Unit,
+private fun FamilyActionRow(
+    onSendMessageClick: () -> Unit,
     onShareFamilyLink: () -> Unit,
+    onShareQrClick: () -> Unit,
 ) {
+    SectionLabel(
+        title = "Actions",
+    )
+    Spacer(modifier = Modifier.height(12.dp))
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         color = Color.White,
         border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
     ) {
-        Column {
-            ActionRow(
-                title = "Send Message",
-                subtitle = "Broadcast a message to your family members",
-                onClick = onSendMessage,
+        Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
+            ActionListItem(
+                label = "Send Message",
+                iconRes = R.drawable.ic_send,
+                onClick = onSendMessageClick,
             )
-            HorizontalDivider(color = Color(0xFFF0ECF4))
-            ActionRow(
-                title = "Share Family Link",
-                subtitle = "Open Android Sharesheet with your deep link",
+            HorizontalDivider(color = Color(0xFFF0ECF4), modifier = Modifier.padding(horizontal = 14.dp))
+            ActionListItem(
+                label = "Share Link",
+                iconRes = R.drawable.ic_share,
                 onClick = onShareFamilyLink,
+            )
+            HorizontalDivider(color = Color(0xFFF0ECF4), modifier = Modifier.padding(horizontal = 14.dp))
+            ActionListItem(
+                label = "QR Code",
+                iconRes = R.drawable.ic_qrcode,
+                onClick = onShareQrClick,
             )
         }
     }
 }
 
 @Composable
-private fun ActionRow(
-    title: String,
-    subtitle: String,
+private fun ActionListItem(
+    label: String,
+    iconRes: Int,
     onClick: () -> Unit,
 ) {
-    OutlinedButton(
-        onClick = onClick,
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        border = null,
-        shape = RoundedCornerShape(16.dp),
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = label,
+            tint = Color(0xFF1A5FA8),
+            modifier = Modifier.size(22.dp),
+        )
+        Spacer(modifier = Modifier.size(14.dp))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = Color(0xFF1E1D26),
+            modifier = Modifier.weight(1f),
+        )
+        Icon(
+            painter = painterResource(R.drawable.ic_chevron_right),
+            contentDescription = null,
+            tint = Color(0xFFB0ADBB),
+            modifier = Modifier.size(20.dp),
+        )
+    }
+}
+
+private fun shareFamilyLink(context: android.content.Context, familyId: Int, familyCode: String) {
+    val vanilla = "nimons360://family/$familyId?code=$familyCode"
+    val clickable = "https://fariz36.github.io/redirect-mobdev.github.io/?familyId=$familyId&code=$familyCode"
+    val shareText = "Join my family on Nimons360!\nCode: $familyCode\n\nPaste to browser: $vanilla\nOr click: $clickable"
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, shareText)
+    }
+    context.startActivity(Intent.createChooser(intent, "Share Family Link"))
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QrCodeSheet(
+    bitmap: Bitmap,
+    familyName: String,
+    onShare: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     ) {
         Column(
             modifier = Modifier
-                .weight(1f)
-                .padding(vertical = 6.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 10.dp)
+                .navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(text = title, color = Color(0xFF1E1D26), fontWeight = FontWeight.SemiBold)
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(text = subtitle, color = Color(0xFF7A7689), style = MaterialTheme.typography.bodySmall)
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = "QR code for $familyName",
+                modifier = Modifier
+                    .size(280.dp)
+                    .background(Color.White, RoundedCornerShape(16.dp))
+                    .padding(8.dp),
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = familyName,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF1E1D26),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = onShare,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0)),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_share),
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.size(8.dp))
+                Text("Share QR as image", color = Color.White)
+            }
+            Spacer(modifier = Modifier.height(20.dp))
         }
-        Text(">", color = Color(0xFFB5AFBC), fontWeight = FontWeight.Bold)
     }
 }
 
@@ -474,7 +701,7 @@ private fun FamilyInfoPanel(
 @Composable
 private fun SectionLabel(
     title: String,
-    subtitle: String,
+    subtitle: String = "",
 ) {
     Column {
         Text(
@@ -483,12 +710,14 @@ private fun SectionLabel(
             fontWeight = FontWeight.SemiBold,
             color = Color(0xFF1E1D26),
         )
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(
-            text = subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = Color(0xFF5C5870),
-        )
+        if (subtitle.isNotBlank()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFF5C5870),
+            )
+        }
     }
 }
 

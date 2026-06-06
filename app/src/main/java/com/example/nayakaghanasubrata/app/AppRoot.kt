@@ -153,6 +153,12 @@ fun Nimons360NGSApp(
         }
     }
 
+    LaunchedEffect(uiState.pendingDeepLinkFamilyId) {
+        val familyId = uiState.pendingDeepLinkFamilyId ?: return@LaunchedEffect
+        val code = uiState.pendingDeepLinkFamilyCode
+        familyViewModel.openFamilyDetailFromDeepLink(familyId, code)
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -473,12 +479,12 @@ private fun MainAppScreen(
                             onOpenJoinDialog = familyViewModel::openJoinDialog,
                             onDismissJoinDialog = familyViewModel::dismissJoinDialog,
                             onJoinFamily = familyViewModel::joinCurrentFamily,
-                            onOpenLeaveDialog = familyViewModel::openLeaveDialog,
-                            onDismissLeaveDialog = familyViewModel::dismissLeaveDialog,
-                            onLeaveFamily = familyViewModel::leaveCurrentFamily,
-                            onSendFamilyBroadcast = familyViewModel::sendFamilyBroadcast,
-                            onSendGreetingToMember = familyViewModel::sendGreetingToMember,
-                        )
+                              onOpenLeaveDialog = familyViewModel::openLeaveDialog,
+                              onDismissLeaveDialog = familyViewModel::dismissLeaveDialog,
+                              onLeaveFamily = familyViewModel::leaveCurrentFamily,
+                              onSendFamilyBroadcast = familyViewModel::sendFamilyBroadcast,
+                              onSendGreetingToMember = familyViewModel::sendGreetingToMember,
+                          )
                     } ?: PlaceholderScreen("Family detail unavailable")
 
                     AppScreen.AUTH -> Unit

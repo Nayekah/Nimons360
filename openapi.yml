@@ -20,8 +20,12 @@ tags:
     description: Authentication endpoints
   - name: Profile
     description: Current user profile endpoints
+  - name: Profile Photo
+    description: Profile photo upload endpoint
   - name: Families
     description: Family discovery, detail, membership, and creation endpoints
+  - name: Notifications
+    description: Push notification subscription and delivery endpoints
 security:
   - BearerAuth: []
 paths:
@@ -460,6 +464,220 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
+  /api/me/photo:
+    post:
+      tags:
+        - Profile Photo
+      summary: Upload profile photo
+      description: |
+        Uploads or replaces the current user's profile photo. The uploaded image
+        must be a PNG or JPEG file, maximum 500 KB in size.
+      operationId: uploadProfilePhoto
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - photo
+              properties:
+                photo:
+                  type: string
+                  format: binary
+                  description: The image file (PNG or JPEG, max 500 KB).
+            examples:
+              upload:
+                value:
+                  photo: (binary)
+      responses:
+        '200':
+          description: Photo uploaded successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UploadPhotoResponse'
+              examples:
+                success:
+                  value:
+                    data:
+                      id: 12
+                      nim: '13522084'
+                      email: 13522084@std.stei.itb.ac.id
+                      fullName: Dhafin Fawwaz Ikramullah
+                      profileImageUrl: /uploads/13522084.png
+                      createdAt: '2026-03-15T10:00:00Z'
+                      updatedAt: '2026-03-15T10:00:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: File too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/notifications/subscribe:
+    post:
+      tags:
+        - Notifications
+      summary: Subscribe device token
+      description: |
+        Registers an FCM token for the current user so they can receive push
+        notifications. Any previously registered token for this user is replaced (upsert).
+      operationId: subscribeDeviceToken
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SubscribeRequest'
+            examples:
+              subscribe:
+                value:
+                  fcmToken: d8fXyZ1234:APA91b...
+      responses:
+        '200':
+          description: Token registered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SubscribeResponse'
+              examples:
+                success:
+                  value:
+                    data:
+                      subscribed: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/notifications/unsubscribe:
+    post:
+      tags:
+        - Notifications
+      summary: Unsubscribe device token
+      description: |
+        Removes the FCM token for the current user so they no longer receive
+        push notifications.
+      operationId: unsubscribeDeviceToken
+      responses:
+        '200':
+          description: Token removed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UnsubscribeResponse'
+              examples:
+                success:
+                  value:
+                    data:
+                      unsubscribed: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/notifications/send:
+    post:
+      tags:
+        - Notifications
+      summary: Send family notification (broadcast)
+      description: |
+        Sends a push notification to all members of a family except the sender.
+        The sender must be a member of the family. The notification uses the
+        title "Family Notification" and the body as the supplied message.
+      operationId: sendFamilyNotification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendFamilyNotificationRequest'
+            examples:
+              send:
+                value:
+                  familyId: 41
+                  message: Halo semua!
+      responses:
+        '200':
+          description: Notification sent successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationSendResponse'
+              examples:
+                success:
+                  value:
+                    data:
+                      sent: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Not a member of this family
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
+  /api/notifications/greeting:
+    post:
+      tags:
+        - Notifications
+      summary: Send greeting to family member
+      description: |
+        Sends a push notification greeting to a specific member of a family.
+        Both the sender and the target must be members of the same family.
+        The notification uses the title "Greeting" and the body as the supplied message.
+      operationId: sendGreeting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendGreetingRequest'
+            examples:
+              greet:
+                value:
+                  familyId: 41
+                  targetUserId: 12
+                  message: Hi Dewo!
+      responses:
+        '200':
+          description: Greeting delivered successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GreetingResponse'
+              examples:
+                success:
+                  value:
+                    data:
+                      delivered: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Not a member of this family, or target not in family
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+
 components:
   securitySchemes:
     BearerAuth:
@@ -770,7 +988,7 @@ components:
           type: string
           format: uri
           nullable: true
-          description: Absolute or server-relative URL for the user's profile photo.
+          description: URL of the user's profile photo. May be null if not set.
           example: https://mad.labpro.hmif.dev/uploads/13522084.png
 
     UserProfile:
@@ -831,6 +1049,12 @@ components:
           type: string
           format: email
           example: 13522084@std.stei.itb.ac.id
+        profileImageUrl:
+          type: string
+          format: uri
+          nullable: true
+          description: URL of the member's profile photo. May be null if not set.
+          example: https://mad.labpro.hmif.dev/uploads/13522084.png
         joinedAt:
           type: string
           format: date-time
@@ -862,6 +1086,7 @@ components:
           type: string
           format: uri
           nullable: true
+          description: URL of the member's profile photo. May be null if not set.
           example: https://mad.labpro.hmif.dev/uploads/13522084.png
 
     MyFamily:
@@ -1044,6 +1269,145 @@ components:
           enum:
             - true
           example: true
+
+    GreetingResult:
+      type: object
+      additionalProperties: false
+      required:
+        - delivered
+      properties:
+        delivered:
+          type: boolean
+          enum:
+            - true
+          example: true
+
+    SubscribeRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - fcmToken
+      properties:
+        fcmToken:
+          type: string
+          description: FCM device token from Firebase SDK.
+          example: d8fXyZ1234:APA91b...
+
+    SubscribeResult:
+      type: object
+      additionalProperties: false
+      required:
+        - subscribed
+      properties:
+        subscribed:
+          type: boolean
+          enum:
+            - true
+          example: true
+
+    UnsubscribeResult:
+      type: object
+      additionalProperties: false
+      required:
+        - unsubscribed
+      properties:
+        unsubscribed:
+          type: boolean
+          enum:
+            - true
+          example: true
+
+    SendFamilyNotificationRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - familyId
+        - message
+      properties:
+        familyId:
+          type: integer
+          format: int32
+          example: 41
+        message:
+          type: string
+          example: Halo semua!
+
+    SendGreetingRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - familyId
+        - targetUserId
+        - message
+      properties:
+        familyId:
+          type: integer
+          format: int32
+          example: 41
+        targetUserId:
+          type: integer
+          format: int32
+          example: 12
+        message:
+          type: string
+          example: Hi Dewo!
+
+    NotificationSendResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      properties:
+        data:
+          $ref: '#/components/schemas/NotificationSendResult'
+
+    NotificationSendResult:
+      type: object
+      additionalProperties: false
+      required:
+        - sent
+      properties:
+        sent:
+          type: boolean
+          enum:
+            - true
+          example: true
+
+    SubscribeResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      properties:
+        data:
+          $ref: '#/components/schemas/SubscribeResult'
+
+    UnsubscribeResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      properties:
+        data:
+          $ref: '#/components/schemas/UnsubscribeResult'
+
+    GreetingResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      properties:
+        data:
+          $ref: '#/components/schemas/GreetingResult'
+
+    UploadPhotoResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - data
+      properties:
+        data:
+          $ref: '#/components/schemas/UserProfile'
 
     ErrorResponse:
       type: object
