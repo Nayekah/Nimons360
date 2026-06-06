@@ -114,6 +114,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             runCatching {
                 authRepository.login(email = email, password = password)
             }.onSuccess { user ->
+                PresenceSyncCoordinator.sync(getApplication())
                 _uiState.update {
                     it.copy(
                         loading = false,

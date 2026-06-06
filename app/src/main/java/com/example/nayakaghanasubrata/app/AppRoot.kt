@@ -3,8 +3,10 @@ package com.example.nayakaghanasubrata.app
 import android.Manifest
 import android.content.pm.PackageManager
 import android.content.res.Configuration
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.view.View
+import android.widget.ImageView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -54,7 +56,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,6 +88,7 @@ import com.example.nayakaghanasubrata.feature.map.presentation.MapFragment
 import com.example.nayakaghanasubrata.feature.map.presentation.MapToolsUiState
 import com.example.nayakaghanasubrata.feature.map.presentation.MapToolsViewModel
 import com.example.nayakaghanasubrata.feature.profile.presentation.ProfileScreen
+import java.net.URL
 
 private val AppTopBarColor = Color(0xFFF8F7FA)
 private val AppBottomBarColor = Color(0xFFF2F1F6)
@@ -100,6 +105,7 @@ fun Nimons360NGSApp(
     val mapToolsUiState by mapToolsViewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    var pendingCustomPinDownload by remember { mutableStateOf<String?>(null) }
     val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         uri?.let(appViewModel::uploadProfilePhotoFromUri)
     }
@@ -110,6 +116,10 @@ fun Nimons360NGSApp(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
         appViewModel.setNotificationsEnabled(granted)
+        if (granted) {
+            pendingCustomPinDownload?.let(mapToolsViewModel::downloadCustomPin)
+        }
+        pendingCustomPinDownload = null
     }
 
     LaunchedEffect(uiState.feedbackMessage) {
@@ -186,6 +196,20 @@ fun Nimons360NGSApp(
                             postNotificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                         } else {
                             appViewModel.setNotificationsEnabled(enabled)
+                        }
+                    },
+                    onCustomPinDownload = { pinId ->
+                        if (
+                            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.POST_NOTIFICATIONS,
+                            ) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            pendingCustomPinDownload = pinId
+                            postNotificationsLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            mapToolsViewModel.downloadCustomPin(pinId)
                         }
                     },
                 )
@@ -274,6 +298,7 @@ private fun MainAppScreen(
     familyViewModel: FamilyViewModel,
     mapToolsViewModel: MapToolsViewModel,
     onNotificationsChanged: (Boolean) -> Unit,
+    onCustomPinDownload: (String) -> Unit,
 ) {
     val isMainTabScreen = uiState.screen in setOf(
         AppScreen.HOME,
@@ -320,18 +345,10 @@ private fun MainAppScreen(
                 actions = {
                     if (isMainTabScreen) {
                         IconButton(onClick = appViewModel::openProfile) {
-                            val initial = uiState.user?.fullName?.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .background(
-                                        color = Color(0xFF2A78CF),
-                                        shape = CircleShape,
-                                    ),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(initial, color = Color.White, fontWeight = FontWeight.Bold)
-                            }
+                            AppTopBarAvatar(
+                                name = uiState.user?.fullName.orEmpty(),
+                                profileImageUrl = uiState.user?.profileImageUrl,
+                            )
                         }
                     }
                 },
@@ -431,7 +448,9 @@ private fun MainAppScreen(
 
                     AppScreen.CUSTOMIZE_PIN -> CustomPinScreen(
                         state = mapToolsUiState,
-                        onDownloadPin = mapToolsViewModel::downloadCustomPin,
+                        currentUserName = uiState.user?.fullName.orEmpty(),
+                        currentUserProfileImageUrl = uiState.user?.profileImageUrl,
+                        onDownloadPin = onCustomPinDownload,
                         onSelectPin = mapToolsViewModel::selectCustomPin,
                     )
 
@@ -465,6 +484,36 @@ private fun MainAppScreen(
                     AppScreen.AUTH -> Unit
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AppTopBarAvatar(
+    name: String,
+    profileImageUrl: String?,
+) {
+    val initial = name.ifBlank { "User" }.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
+    Box(
+        modifier = Modifier
+            .size(40.dp)
+            .clip(CircleShape)
+            .background(Color(0xFF2A78CF)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(initial, color = Color.White, fontWeight = FontWeight.Bold)
+        if (!profileImageUrl.isNullOrBlank()) {
+            AndroidView(
+                factory = { context ->
+                    ImageView(context).apply {
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                    }
+                },
+                update = { imageView ->
+                    imageView.loadProfileImage(profileImageUrl)
+                },
+                modifier = Modifier.fillMaxSize(),
+            )
         }
     }
 }
@@ -710,4 +759,52 @@ fun MapFragmentContainer() {
         },
         modifier = Modifier.fillMaxSize(),
     )
+}
+
+private fun ImageView.loadProfileImage(rawUrl: String?) {
+    val resolvedUrl = rawUrl?.trim().orEmpty().toAbsoluteImageUrl()
+    if (resolvedUrl.isBlank()) {
+        tag = null
+        visibility = View.GONE
+        setImageDrawable(null)
+        return
+    }
+    if (tag == resolvedUrl) {
+        visibility = View.VISIBLE
+        return
+    }
+
+    tag = resolvedUrl
+    visibility = View.VISIBLE
+    setImageDrawable(null)
+
+    Thread {
+        val bitmap = runCatching {
+            val connection = URL(resolvedUrl).openConnection().apply {
+                connectTimeout = 5_000
+                readTimeout = 5_000
+            }
+            connection.getInputStream().use { input ->
+                BitmapFactory.decodeStream(input)
+            }
+        }.getOrNull()
+
+        post {
+            if (tag == resolvedUrl && bitmap != null) {
+                setImageBitmap(bitmap)
+                visibility = View.VISIBLE
+            } else if (tag == resolvedUrl) {
+                visibility = View.GONE
+            }
+        }
+    }.start()
+}
+
+private fun String.toAbsoluteImageUrl(): String {
+    if (isBlank()) return ""
+    return if (startsWith("http://") || startsWith("https://")) {
+        this
+    } else {
+        "https://mad.labpro.hmif.dev${if (startsWith("/")) this else "/$this"}"
+    }
 }
