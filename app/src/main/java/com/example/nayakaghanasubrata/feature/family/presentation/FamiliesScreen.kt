@@ -110,7 +110,7 @@ fun FamiliesScreen(
                             onClick = { onFilterSelected(FamiliesFilter.ALL) },
                         )
                         FamiliesFilterPill(
-                            label = "My Families filter",
+                            label = "My Families",
                             selected = selectedFilter == FamiliesFilter.MY,
                             onClick = { onFilterSelected(FamiliesFilter.MY) },
                         )
