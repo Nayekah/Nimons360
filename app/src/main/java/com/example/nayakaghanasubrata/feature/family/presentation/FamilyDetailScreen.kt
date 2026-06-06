@@ -833,8 +833,11 @@ private fun ImageView.loadRemoteProfileImage(rawUrl: String) {
 }
 
 private fun String.toAbsoluteImageUrl(): String {
-    return if (startsWith("http://") || startsWith("https://")) {
+    if (isBlank()) return ""
+    return if (startsWith("https://")) {
         this
+    } else if (startsWith("http://")) {
+        ""
     } else {
         "https://mad.labpro.hmif.dev${if (startsWith("/")) this else "/$this"}"
     }

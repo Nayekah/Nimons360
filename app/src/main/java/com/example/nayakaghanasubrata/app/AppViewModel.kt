@@ -61,6 +61,7 @@ data class UiState(
     val editNameInput: String = "",
     val notificationsEnabled: Boolean = true,
     val shareLocationEnabled: Boolean = true,
+    val profileImageCacheBust: Long = 0L,
     val feedbackMessage: String? = null,
     val networkStatus: NetworkStatus = NetworkStatus(isConnected = false, type = ConnectionType.NONE),
     val pendingDeepLinkFamilyId: Int? = null,
@@ -450,10 +451,13 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 profileRepository.uploadProfilePhoto(bytes)
             }.onSuccess { user ->
+                val cacheBust = System.currentTimeMillis()
+                PresenceSyncCoordinator.sync(getApplication())
                 _uiState.update {
                     it.copy(
                         loading = false,
                         user = user,
+                        profileImageCacheBust = cacheBust,
                         feedbackMessage = "Profile photo updated",
                     )
                 }

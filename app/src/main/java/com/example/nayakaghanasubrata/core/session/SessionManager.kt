@@ -114,6 +114,16 @@ class SessionManager(private val context: Context) {
 
     suspend fun getUserProfileImageUrl(): String? = readString(USER_PROFILE_IMAGE_URL_KEY)
 
+    suspend fun getUserProfileImageVersion(): String? = readString(USER_PROFILE_IMAGE_VERSION_KEY)
+
+    suspend fun touchUserProfileImageVersion(): String {
+        val version = System.currentTimeMillis().toString()
+        encryptedPreferences.edit {
+            putString(USER_PROFILE_IMAGE_VERSION_KEY, version)
+        }
+        return version
+    }
+
     suspend fun clearSession() {
         encryptedPreferences.edit {
             remove(TOKEN_KEY)
@@ -122,6 +132,7 @@ class SessionManager(private val context: Context) {
             remove(USER_EMAIL_KEY)
             remove(USER_NIM_KEY)
             remove(USER_PROFILE_IMAGE_URL_KEY)
+            remove(USER_PROFILE_IMAGE_VERSION_KEY)
         }
     }
 
@@ -202,6 +213,7 @@ class SessionManager(private val context: Context) {
         private const val USER_EMAIL_KEY = "user_email"
         private const val USER_NIM_KEY = "user_nim"
         private const val USER_PROFILE_IMAGE_URL_KEY = "user_profile_image_url"
+        private const val USER_PROFILE_IMAGE_VERSION_KEY = "user_profile_image_version"
         private const val MIGRATION_COMPLETE_KEY = "migration_complete"
 
         private val LEGACY_TOKEN_KEY = stringPreferencesKey(TOKEN_KEY)

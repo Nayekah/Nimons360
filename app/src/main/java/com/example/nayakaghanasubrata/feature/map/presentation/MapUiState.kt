@@ -11,6 +11,7 @@ data class MemberMarker(
     val isCharging: Boolean,
     val internetStatus: String,
     val profileImageUrl: String? = null,
+    val profileImageVersion: String? = null,
     val isCurrentUser: Boolean = false,
     val lastUpdatedMs: Long = System.currentTimeMillis()
 )

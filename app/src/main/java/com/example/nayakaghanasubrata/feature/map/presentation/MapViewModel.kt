@@ -57,6 +57,7 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
     var currentUserName: String = "Me"
     var currentUserEmail: String = ""
     var currentUserProfileImageUrl: String? = null
+    var currentUserProfileImageVersion: String? = null
     var token: String? = null
 
     init {
@@ -234,6 +235,7 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
             currentUserName = sessionManager.getUserName() ?: "Me"
             currentUserEmail = sessionManager.getUserEmail() ?: ""
             currentUserProfileImageUrl = sessionManager.getUserProfileImageUrl()
+            currentUserProfileImageVersion = sessionManager.getUserProfileImageVersion()
             token = sessionManager.getTokenOnce()
             ensureWebSocketConnected()
         }
@@ -340,6 +342,7 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
                     isCharging = payload.isCharging,
                     internetStatus = payload.internetStatus,
                     profileImageUrl = payload.profileImageUrl,
+                    profileImageVersion = payload.metadata?.get("profileImageVersion")?.toString(),
                     lastUpdatedMs = System.currentTimeMillis(),
                 )
                 _uiState.update { state ->

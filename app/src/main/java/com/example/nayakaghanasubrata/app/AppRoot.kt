@@ -312,6 +312,7 @@ private fun MainAppScreen(
         AppScreen.FAMILIES,
     )
     val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+    val currentProfileImageUrl = uiState.user?.profileImageUrl.withCacheBust(uiState.profileImageCacheBust)
 
     LaunchedEffect(uiState.screen) {
         when (uiState.screen) {
@@ -353,7 +354,7 @@ private fun MainAppScreen(
                         IconButton(onClick = appViewModel::openProfile) {
                             AppTopBarAvatar(
                                 name = uiState.user?.fullName.orEmpty(),
-                                profileImageUrl = uiState.user?.profileImageUrl,
+                                profileImageUrl = currentProfileImageUrl,
                             )
                         }
                     }
@@ -432,7 +433,7 @@ private fun MainAppScreen(
                     AppScreen.PROFILE -> ProfileScreen(
                         name = uiState.user?.fullName.orEmpty(),
                         email = uiState.user?.email.orEmpty(),
-                        profileImageUrl = uiState.user?.profileImageUrl,
+                        profileImageUrl = currentProfileImageUrl,
                         notificationsEnabled = uiState.notificationsEnabled,
                         shareLocationEnabled = uiState.shareLocationEnabled,
                         onEditClick = appViewModel::openEditNameSheet,
@@ -455,7 +456,7 @@ private fun MainAppScreen(
                     AppScreen.CUSTOMIZE_PIN -> CustomPinScreen(
                         state = mapToolsUiState,
                         currentUserName = uiState.user?.fullName.orEmpty(),
-                        currentUserProfileImageUrl = uiState.user?.profileImageUrl,
+                        currentUserProfileImageUrl = currentProfileImageUrl,
                         onDownloadPin = onCustomPinDownload,
                         onSelectPin = mapToolsViewModel::selectCustomPin,
                     )
@@ -808,9 +809,18 @@ private fun ImageView.loadProfileImage(rawUrl: String?) {
 
 private fun String.toAbsoluteImageUrl(): String {
     if (isBlank()) return ""
-    return if (startsWith("http://") || startsWith("https://")) {
+    return if (startsWith("https://")) {
         this
+    } else if (startsWith("http://")) {
+        ""
     } else {
         "https://mad.labpro.hmif.dev${if (startsWith("/")) this else "/$this"}"
     }
+}
+
+private fun String?.withCacheBust(cacheBust: Long): String? {
+    val raw = this?.trim().orEmpty()
+    if (raw.isBlank() || cacheBust <= 0L) return this
+    val separator = if (raw.contains("?")) "&" else "?"
+    return "$raw${separator}v=$cacheBust"
 }

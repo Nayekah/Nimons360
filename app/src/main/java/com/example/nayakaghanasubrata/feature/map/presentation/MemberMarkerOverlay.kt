@@ -46,6 +46,7 @@ class MemberMarkerOverlay(
         context = context,
         customPinFile = customPinFile,
         profileImageUrl = memberMarker.profileImageUrl,
+        profileImageVersion = memberMarker.profileImageVersion,
         onAvatarLoaded = { mapView.invalidate() },
     )
 }
@@ -57,6 +58,7 @@ private class MemberAvatarDrawable(
     context: Context,
     customPinFile: File? = null,
     profileImageUrl: String? = null,
+    profileImageVersion: String? = null,
     onAvatarLoaded: () -> Unit = {},
 ) : Drawable() {
 
@@ -109,7 +111,7 @@ private class MemberAvatarDrawable(
     init {
         val avatarUrl = profileImageUrl?.trim().orEmpty()
         if (pinBitmap == null && avatarUrl.isNotBlank()) {
-            MarkerAvatarBitmapCache.load(avatarUrl) { bitmap ->
+            MarkerAvatarBitmapCache.load(avatarUrl, profileImageVersion) { bitmap ->
                 profileBitmap = bitmap
                 invalidateSelf()
                 onAvatarLoaded()
@@ -178,19 +180,20 @@ private object MarkerAvatarBitmapCache {
     private val executor = Executors.newFixedThreadPool(2)
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    fun load(rawUrl: String, onLoaded: (Bitmap) -> Unit) {
+    fun load(rawUrl: String, version: String?, onLoaded: (Bitmap) -> Unit) {
         val resolvedUrl = rawUrl.toAbsoluteImageUrl()
         if (resolvedUrl.isBlank()) return
+        val cacheKey = "$resolvedUrl|${version.orEmpty()}"
 
-        cache[resolvedUrl]?.let { bitmap ->
+        cache[cacheKey]?.let { bitmap ->
             onLoaded(bitmap)
             return
         }
 
-        if (!inFlight.add(resolvedUrl)) return
+        if (!inFlight.add(cacheKey)) return
         executor.execute {
             val bitmap = runCatching {
-                val connection = URL(resolvedUrl).openConnection().apply {
+                val connection = URL(resolvedUrl.withCacheBust(version)).openConnection().apply {
                     connectTimeout = 5_000
                     readTimeout = 5_000
                 }
@@ -200,9 +203,9 @@ private object MarkerAvatarBitmapCache {
             }.getOrNull()
 
             if (bitmap != null) {
-                cache[resolvedUrl] = bitmap
+                cache[cacheKey] = bitmap
             }
-            inFlight.remove(resolvedUrl)
+            inFlight.remove(cacheKey)
             if (bitmap != null) {
                 mainHandler.post { onLoaded(bitmap) }
             }
@@ -212,9 +215,18 @@ private object MarkerAvatarBitmapCache {
 
 private fun String.toAbsoluteImageUrl(): String {
     if (isBlank()) return ""
-    return if (startsWith("http://") || startsWith("https://")) {
+    return if (startsWith("https://")) {
         this
+    } else if (startsWith("http://")) {
+        ""
     } else {
         "https://mad.labpro.hmif.dev${if (startsWith("/")) this else "/$this"}"
     }
+}
+
+private fun String.withCacheBust(version: String?): String {
+    val safeVersion = version?.trim().orEmpty()
+    if (safeVersion.isBlank()) return this
+    val separator = if (contains("?")) "&" else "?"
+    return "$this${separator}v=$safeVersion"
 }

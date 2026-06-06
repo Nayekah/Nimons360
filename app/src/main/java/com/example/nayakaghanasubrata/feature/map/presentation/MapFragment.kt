@@ -614,6 +614,7 @@ class MapFragment : Fragment() {
             isCharging = state.isCharging,
             internetStatus = state.internetStatus,
             profileImageUrl = viewModel.currentUserProfileImageUrl,
+            profileImageVersion = viewModel.currentUserProfileImageVersion,
             isCurrentUser = true,
         )
 
@@ -647,7 +648,7 @@ class MapFragment : Fragment() {
             tvUserName.text = marker.fullName
             tvUserEmail.text = marker.email
             tvUserAvatarInitial.text = marker.fullName.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
-            ivUserAvatarPhoto.loadProfileImage(marker.profileImageUrl)
+            ivUserAvatarPhoto.loadProfileImage(marker.profileImageUrl.withCacheBust(marker.profileImageVersion))
             tvBatteryLevel.text = "${marker.batteryLevel}%"
             tvLocationCoords.text = "%.3f, %.3f".format(marker.latitude, marker.longitude)
             tvNetworkType.text = if (marker.internetStatus == "wifi") "Wi-Fi" else "Mobile"
@@ -992,7 +993,9 @@ class MapFragment : Fragment() {
                     batteryLevel = state.batteryLevel,
                     isCharging = state.isCharging,
                     internetStatus = state.internetStatus,
-                    isCurrentUser = true
+                    profileImageUrl = viewModel.currentUserProfileImageUrl,
+                    profileImageVersion = viewModel.currentUserProfileImageVersion,
+                    isCurrentUser = true,
                 )
             )
         } else {
@@ -1710,9 +1713,19 @@ private fun ImageView.loadProfileImage(rawUrl: String?) {
 
 private fun String.toAbsoluteImageUrl(): String {
     if (isBlank()) return ""
-    return if (startsWith("http://") || startsWith("https://")) {
+    return if (startsWith("https://")) {
         this
+    } else if (startsWith("http://")) {
+        ""
     } else {
         "https://mad.labpro.hmif.dev${if (startsWith("/")) this else "/$this"}"
     }
+}
+
+private fun String?.withCacheBust(version: String?): String? {
+    val raw = this?.trim().orEmpty()
+    val safeVersion = version?.trim().orEmpty()
+    if (raw.isBlank() || safeVersion.isBlank()) return this
+    val separator = if (raw.contains("?")) "&" else "?"
+    return "$raw${separator}v=$safeVersion"
 }

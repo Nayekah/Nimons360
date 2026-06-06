@@ -42,6 +42,7 @@ class PresenceSyncService : LifecycleService() {
     private var internetStatus = "mobile"
     private var currentUserName = "Me"
     private var currentUserProfileImageUrl: String? = null
+    private var currentUserProfileImageVersion: String? = null
     private var currentToken: String? = null
     private var batteryJob: Job? = null
     private var networkJob: Job? = null
@@ -64,6 +65,7 @@ class PresenceSyncService : LifecycleService() {
         lifecycleScope.launch {
             currentUserName = sessionManager.getUserName().orEmpty().ifBlank { "Me" }
             currentUserProfileImageUrl = sessionManager.getUserProfileImageUrl()
+            currentUserProfileImageVersion = sessionManager.getUserProfileImageVersion()
             currentToken = sessionManager.getValidTokenOrNull()
 
             if (currentToken.isNullOrBlank()) {
@@ -152,6 +154,7 @@ class PresenceSyncService : LifecycleService() {
                         }
                         currentUserName = sessionManager.getUserName().orEmpty().ifBlank { "Me" }
                         currentUserProfileImageUrl = sessionManager.getUserProfileImageUrl()
+                        currentUserProfileImageVersion = sessionManager.getUserProfileImageVersion()
                         webSocketManager.connect(token)
                         webSocketManager.sendPresence(
                             WsUpdatePresencePayload(
@@ -162,7 +165,10 @@ class PresenceSyncService : LifecycleService() {
                                 batteryLevel = batteryStatus.levelPercent,
                                 isCharging = batteryStatus.isCharging,
                                 internetStatus = internetStatus,
-                                profileImageUrl = currentUserProfileImageUrl,
+                                metadata = currentUserProfileImageVersion
+                                    ?.takeIf { it.isNotBlank() }
+                                    ?.let { mapOf("profileImageVersion" to it) }
+                                    ?: emptyMap(),
                             ),
                         )
                         updateForegroundNotification(location.latitude, location.longitude)

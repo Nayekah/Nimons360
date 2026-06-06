@@ -36,7 +36,10 @@ class ProfileRepository(sessionManager: SessionManager) {
         )
         return safeAuthedCall {
             api.uploadProfilePhoto(part).data
-        }.also { user -> sessionManager.saveUserData(user) }
+        }.also { user ->
+            sessionManager.saveUserData(user)
+            sessionManager.touchUserProfileImageVersion()
+        }
     }
 
     private suspend fun <T> safeAuthedCall(block: suspend () -> T): T {
