@@ -1,14 +1,24 @@
 package com.example.nayakaghanasubrata.feature.profile.presentation
 
+import android.graphics.BitmapFactory
+import android.view.View
+import android.widget.ImageView
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.viewinterop.AndroidViewBinding
 import com.example.nayakaghanasubrata.databinding.ViewProfileBinding
+import java.net.URL
 
 @Composable
 fun ProfileScreen(
     name: String,
     email: String,
+    profileImageUrl: String?,
+    notificationsEnabled: Boolean,
+    shareLocationEnabled: Boolean,
     onEditClick: () -> Unit,
+    onEditPhotoClick: () -> Unit,
+    onNotificationsChanged: (Boolean) -> Unit,
+    onShareLocationChanged: (Boolean) -> Unit,
     onSignOutClick: () -> Unit,
 ) {
     AndroidViewBinding(ViewProfileBinding::inflate) {
@@ -18,8 +28,72 @@ fun ProfileScreen(
         profileNameText.text = safeName
         profileEmailText.text = email
         avatarText.text = initial
+        avatarImage.loadProfileImage(profileImageUrl)
 
-        editProfileButton.setOnClickListener { onEditClick() }
+        editNameButton.setOnClickListener { onEditClick() }
+        editProfilePhotoButton.setOnClickListener { onEditPhotoClick() }
+        notificationSwitch.setOnCheckedChangeListener(null)
+        shareLocationSwitch.setOnCheckedChangeListener(null)
+        if (notificationSwitch.isChecked != notificationsEnabled) {
+            notificationSwitch.isChecked = notificationsEnabled
+        }
+        if (shareLocationSwitch.isChecked != shareLocationEnabled) {
+            shareLocationSwitch.isChecked = shareLocationEnabled
+        }
+        notificationSwitch.setOnCheckedChangeListener { _, isChecked ->
+            onNotificationsChanged(isChecked)
+        }
+        shareLocationSwitch.setOnCheckedChangeListener { _, isChecked ->
+            onShareLocationChanged(isChecked)
+        }
         signOutButton.setOnClickListener { onSignOutClick() }
+    }
+}
+
+private fun ImageView.loadProfileImage(rawUrl: String?) {
+    val resolvedUrl = rawUrl?.trim().orEmpty().toAbsoluteImageUrl()
+    if (resolvedUrl.isBlank()) {
+        tag = null
+        visibility = View.GONE
+        setImageDrawable(null)
+        return
+    }
+    if (tag == resolvedUrl) {
+        visibility = View.VISIBLE
+        return
+    }
+
+    tag = resolvedUrl
+    visibility = View.VISIBLE
+    setImageDrawable(null)
+
+    Thread {
+        val bitmap = runCatching {
+            val connection = URL(resolvedUrl).openConnection().apply {
+                connectTimeout = 5_000
+                readTimeout = 5_000
+            }
+            connection.getInputStream().use { input ->
+                BitmapFactory.decodeStream(input)
+            }
+        }.getOrNull()
+
+        post {
+            if (tag == resolvedUrl && bitmap != null) {
+                setImageBitmap(bitmap)
+                visibility = View.VISIBLE
+            } else if (tag == resolvedUrl) {
+                visibility = View.GONE
+            }
+        }
+    }.start()
+}
+
+private fun String.toAbsoluteImageUrl(): String {
+    if (isBlank()) return ""
+    return if (startsWith("http://") || startsWith("https://")) {
+        this
+    } else {
+        "https://mad.labpro.hmif.dev${if (startsWith("/")) this else "/$this"}"
     }
 }

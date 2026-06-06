@@ -41,5 +41,6 @@ data class WsMemberPresencePayload(
     @SerializedName("batteryLevel")   val batteryLevel: Int,
     @SerializedName("isCharging")     val isCharging: Boolean,
     @SerializedName("internetStatus") val internetStatus: String,
-    @SerializedName("metadata")       val metadata: Map<String, Any>?
+    @SerializedName("metadata")       val metadata: Map<String, Any>?,
+    @SerializedName("profileImageUrl") val profileImageUrl: String? = null,
 )

@@ -44,6 +44,7 @@ data class UserDto(
     val nim: String,
     val email: String,
     val fullName: String,
+    val profileImageUrl: String? = null,
 )
 
 data class FamilyMemberDto(
@@ -51,11 +52,13 @@ data class FamilyMemberDto(
     val fullName: String,
     val email: String,
     val joinedAt: String? = null,
+    val profileImageUrl: String? = null,
 )
 
 data class DiscoverFamilyMemberDto(
     val fullName: String,
     val email: String,
+    val profileImageUrl: String? = null,
 )
 
 data class FamilyDetailDto(
