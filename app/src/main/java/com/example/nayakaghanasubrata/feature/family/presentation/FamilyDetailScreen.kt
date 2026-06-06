@@ -772,6 +772,7 @@ private fun MemberRow(
     }
 }
 
+@Composable
 private fun MemberAvatar(
     member: FamilyMemberDto,
     revealDetails: Boolean,
