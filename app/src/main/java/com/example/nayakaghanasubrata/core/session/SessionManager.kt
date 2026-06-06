@@ -93,18 +93,26 @@ class SessionManager(private val context: Context) {
     suspend fun saveUserData(
         name: String,
         email: String,
-        nim: String
+        nim: String,
+        profileImageUrl: String? = null,
     ) {
         encryptedPreferences.edit {
             putString(USER_NAME_KEY, name)
             putString(USER_EMAIL_KEY, email)
             putString(USER_NIM_KEY, nim)
+            if (profileImageUrl.isNullOrBlank()) {
+                remove(USER_PROFILE_IMAGE_URL_KEY)
+            } else {
+                putString(USER_PROFILE_IMAGE_URL_KEY, profileImageUrl)
+            }
         }
     }
 
     suspend fun getUserName(): String? = readString(USER_NAME_KEY)
 
     suspend fun getUserEmail(): String? = readString(USER_EMAIL_KEY)
+
+    suspend fun getUserProfileImageUrl(): String? = readString(USER_PROFILE_IMAGE_URL_KEY)
 
     suspend fun clearSession() {
         encryptedPreferences.edit {
@@ -113,6 +121,7 @@ class SessionManager(private val context: Context) {
             remove(USER_NAME_KEY)
             remove(USER_EMAIL_KEY)
             remove(USER_NIM_KEY)
+            remove(USER_PROFILE_IMAGE_URL_KEY)
         }
     }
 
@@ -192,6 +201,7 @@ class SessionManager(private val context: Context) {
         private const val USER_NAME_KEY = "user_name"
         private const val USER_EMAIL_KEY = "user_email"
         private const val USER_NIM_KEY = "user_nim"
+        private const val USER_PROFILE_IMAGE_URL_KEY = "user_profile_image_url"
         private const val MIGRATION_COMPLETE_KEY = "migration_complete"
 
         private val LEGACY_TOKEN_KEY = stringPreferencesKey(TOKEN_KEY)
