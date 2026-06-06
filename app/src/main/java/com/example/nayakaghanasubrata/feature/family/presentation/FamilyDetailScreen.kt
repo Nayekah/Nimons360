@@ -1,6 +1,7 @@
 package com.example.nayakaghanasubrata.feature.family.presentation
 
 import android.content.Intent
+import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
@@ -23,18 +24,27 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -42,11 +52,18 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import com.example.nayakaghanasubrata.R
 import com.example.nayakaghanasubrata.core.network.FamilyDetailDto
 import com.example.nayakaghanasubrata.core.network.FamilyMemberDto
 import com.example.nayakaghanasubrata.core.ui.AppConfirmationDialog
 import com.example.nayakaghanasubrata.core.ui.AppInputDialog
+import com.example.nayakaghanasubrata.core.ui.QrCodeGenerator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.FileOutputStream
 
 @Composable
 fun FamilyDetailScreen(
@@ -62,10 +79,12 @@ fun FamilyDetailScreen(
     onDismissLeaveDialog: () -> Unit,
     onLeaveFamily: () -> Unit,
     onSendMessageClick: () -> Unit = {},
-    onShareQrClick: () -> Unit = {},
 ) {
     val iconRes = FamilyIconCatalog.fromUrl(family.iconUrl)?.drawableResId ?: R.drawable.family_icon_1
     val context = LocalContext.current
+    var showQrSheet by remember { mutableStateOf(false) }
+    var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
+    val scope = rememberCoroutineScope()
 
     if (joinDialogVisible) {
         AppInputDialog(
@@ -90,6 +109,32 @@ fun FamilyDetailScreen(
             onDismiss = onDismissLeaveDialog,
             isDestructive = true,
             badgeLabel = "Membership",
+        )
+    }
+
+    if (showQrSheet && qrBitmap != null) {
+        val bitmap = qrBitmap!!
+        QrCodeSheet(
+            bitmap = bitmap,
+            familyName = family.name,
+            onShare = {
+                scope.launch(Dispatchers.Default) {
+                    val file = File(context.cacheDir, "nimons360_qr.png")
+                    FileOutputStream(file).use { stream ->
+                        bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
+                    }
+                    val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                    withContext(Dispatchers.Main) {
+                        val intent = Intent(Intent.ACTION_SEND).apply {
+                            type = "image/png"
+                            putExtra(Intent.EXTRA_STREAM, uri)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        context.startActivity(Intent.createChooser(intent, "Share QR Code"))
+                    }
+                }
+            },
+            onDismiss = { showQrSheet = false; qrBitmap = null },
         )
     }
 
@@ -157,7 +202,16 @@ fun FamilyDetailScreen(
                 FamilyActionRow(
                     onSendMessageClick = onSendMessageClick,
                     onShareFamilyLink = { shareFamilyLink(context, family.id, family.familyCode ?: "") },
-                    onShareQrClick = onShareQrClick,
+                    onShareQrClick = {
+                        scope.launch {
+                            val bitmap = withContext(Dispatchers.Default) {
+                                val deepLink = "nimons360://family/${family.id}?code=${family.familyCode ?: ""}"
+                                QrCodeGenerator.generate(deepLink)
+                            }
+                            qrBitmap = bitmap
+                            showQrSheet = true
+                        }
+                    },
                 )
             }
 
@@ -441,11 +495,67 @@ private fun ActionListItem(
 }
 
 private fun shareFamilyLink(context: android.content.Context, familyId: Int, familyCode: String) {
-    val deepLink = "nimons360://family/$familyId?code=$familyCode"
-    val shareText = "Join my family on Nimons360!\nCode: $familyCode\n$deepLink"
+    val vanilla = "nimons360://family/$familyId?code=$familyCode"
+    val clickable = "https://fariz36.github.io/redirect-mobdev.github.io/?familyId=$familyId&code=$familyCode"
+    val shareText = "Join my family on Nimons360!\nCode: $familyCode\n\nPaste to browser: $vanilla\nOr click: $clickable"
     val intent = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_TEXT, shareText)
     }
     context.startActivity(Intent.createChooser(intent, "Share Family Link"))
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun QrCodeSheet(
+    bitmap: Bitmap,
+    familyName: String,
+    onShare: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp, vertical = 10.dp)
+                .navigationBarsPadding(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = "QR code for $familyName",
+                modifier = Modifier
+                    .size(280.dp)
+                    .background(Color.White, RoundedCornerShape(16.dp))
+                    .padding(8.dp),
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(
+                text = familyName,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+                color = Color(0xFF1E1D26),
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            Button(
+                onClick = onShare,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0)),
+            ) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_share),
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(modifier = Modifier.size(8.dp))
+                Text("Share QR as image", color = Color.White)
+            }
+            Spacer(modifier = Modifier.height(20.dp))
+        }
+    }
 }

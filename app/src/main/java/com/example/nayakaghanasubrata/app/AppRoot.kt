@@ -368,7 +368,6 @@ private fun MainAppScreen(
                             onDismissLeaveDialog = familyViewModel::dismissLeaveDialog,
                             onLeaveFamily = familyViewModel::leaveCurrentFamily,
                             onSendMessageClick = { /* placeholder - notifications PIC */ },
-                            onShareQrClick = { /* placeholder - Phase 3 QR bonus */ },
                         )
                     } ?: PlaceholderScreen("Family detail unavailable")
                     AppScreen.AUTH -> Unit
