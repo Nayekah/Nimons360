@@ -4,23 +4,36 @@ import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.activity.compose.setContent
 import androidx.activity.viewModels
+import androidx.lifecycle.lifecycleScope
 import com.example.nayakaghanasubrata.app.AppViewModel
 import com.example.nayakaghanasubrata.app.Nimons360NGSApp
+import com.example.nayakaghanasubrata.core.notification.AppNotificationHelper
 import com.example.nayakaghanasubrata.core.ui.theme.Nimons360NGSTheme
 import com.example.nayakaghanasubrata.feature.family.presentation.FamilyViewModel
+import com.example.nayakaghanasubrata.feature.map.background.PresenceSyncCoordinator
+import com.example.nayakaghanasubrata.feature.map.presentation.MapToolsViewModel
+import com.example.nayakaghanasubrata.feature.notification.data.NotificationSubscriptionCoordinator
+import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
     private val appViewModel: AppViewModel by viewModels()
     private val familyViewModel: FamilyViewModel by viewModels()
+    private val mapToolsViewModel: MapToolsViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        AppNotificationHelper.ensureChannels(this)
+        lifecycleScope.launch {
+            PresenceSyncCoordinator.sync(this@MainActivity)
+        }
+        NotificationSubscriptionCoordinator.sync(this)
         setContent {
             Nimons360NGSTheme {
                 Nimons360NGSApp(
                     appViewModel = appViewModel,
                     familyViewModel = familyViewModel,
+                    mapToolsViewModel = mapToolsViewModel,
                 )
             }
         }

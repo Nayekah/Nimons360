@@ -1,14 +1,15 @@
 package com.example.nayakaghanasubrata.feature.map.presentation
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
-import androidx.core.content.ContextCompat
-import com.example.nayakaghanasubrata.R
+import java.io.File
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
@@ -17,6 +18,7 @@ class MemberMarkerOverlay(
     mapView: MapView,
     val memberMarker: MemberMarker,
     private val context: Context,
+    private val customPinFile: File? = null,
     private val onClick: (MemberMarker) -> Unit
 ) : Marker(mapView) {
 
@@ -35,7 +37,8 @@ class MemberMarkerOverlay(
         name = memberMarker.fullName,
         isCurrentUser = memberMarker.isCurrentUser,
         rotation = memberMarker.rotation,
-        context = context
+        context = context,
+        customPinFile = customPinFile,
     )
 }
 
@@ -43,7 +46,8 @@ private class MemberAvatarDrawable(
     name: String,
     private val isCurrentUser: Boolean,
     private val rotation: Float,
-    context: Context
+    context: Context,
+    customPinFile: File? = null,
 ) : Drawable() {
 
     private val initial: String = name.firstOrNull()?.uppercaseChar()?.toString() ?: "?"
@@ -80,6 +84,9 @@ private class MemberAvatarDrawable(
         color = avatarColor
         style = Paint.Style.FILL
     }
+    private val pinBitmap: Bitmap? = customPinFile
+        ?.takeIf { isCurrentUser && it.exists() }
+        ?.let { BitmapFactory.decodeFile(it.absolutePath) }
 
     private val SIZE_W = 80
     private val SIZE_H = 100
@@ -106,11 +113,22 @@ private class MemberAvatarDrawable(
         canvas.drawPath(arrowPath, arrowPaint)
         canvas.restore()
 
-        canvas.drawCircle(cx, cy, RADIUS, circlePaint)
-        canvas.drawCircle(cx, cy, RADIUS, strokePaint)
+        if (pinBitmap != null) {
+            val destination = android.graphics.RectF(
+                cx - RADIUS,
+                cy - RADIUS,
+                cx + RADIUS,
+                cy + RADIUS,
+            )
+            canvas.drawCircle(cx, cy, RADIUS + 2f, strokePaint)
+            canvas.drawBitmap(pinBitmap, null, destination, null)
+        } else {
+            canvas.drawCircle(cx, cy, RADIUS, circlePaint)
+            canvas.drawCircle(cx, cy, RADIUS, strokePaint)
 
-        val textY = cy - (textPaint.descent() + textPaint.ascent()) / 2f
-        canvas.drawText(initial, cx, textY, textPaint)
+            val textY = cy - (textPaint.descent() + textPaint.ascent()) / 2f
+            canvas.drawText(initial, cx, textY, textPaint)
+        }
     }
 
     override fun setAlpha(alpha: Int) { circlePaint.alpha = alpha }

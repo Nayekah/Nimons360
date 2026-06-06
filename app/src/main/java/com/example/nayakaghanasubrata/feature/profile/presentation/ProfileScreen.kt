@@ -19,6 +19,8 @@ fun ProfileScreen(
     onEditPhotoClick: () -> Unit,
     onNotificationsChanged: (Boolean) -> Unit,
     onShareLocationChanged: (Boolean) -> Unit,
+    onAnalyticsClick: () -> Unit,
+    onCustomizePinClick: () -> Unit,
     onSignOutClick: () -> Unit,
 ) {
     AndroidViewBinding(ViewProfileBinding::inflate) {
@@ -32,6 +34,10 @@ fun ProfileScreen(
 
         editNameButton.setOnClickListener { onEditClick() }
         editProfilePhotoButton.setOnClickListener { onEditPhotoClick() }
+        analyticsRow.setOnClickListener { onAnalyticsClick() }
+        customPinRow.setOnClickListener { onCustomizePinClick() }
+        signOutButton.setOnClickListener { onSignOutClick() }
+
         notificationSwitch.setOnCheckedChangeListener(null)
         shareLocationSwitch.setOnCheckedChangeListener(null)
         if (notificationSwitch.isChecked != notificationsEnabled) {
@@ -46,7 +52,6 @@ fun ProfileScreen(
         shareLocationSwitch.setOnCheckedChangeListener { _, isChecked ->
             onShareLocationChanged(isChecked)
         }
-        signOutButton.setOnClickListener { onSignOutClick() }
     }
 }
 

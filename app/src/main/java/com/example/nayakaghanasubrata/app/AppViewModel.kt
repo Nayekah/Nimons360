@@ -4,6 +4,7 @@ import android.app.Application
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.nayakaghanasubrata.core.network.ConnectionType
@@ -11,9 +12,11 @@ import com.example.nayakaghanasubrata.core.network.NetworkMonitor
 import com.example.nayakaghanasubrata.core.network.NetworkStatus
 import com.example.nayakaghanasubrata.core.network.SessionExpiredException
 import com.example.nayakaghanasubrata.core.network.UserDto
+import com.example.nayakaghanasubrata.core.preferences.AppPreferencesRepository
 import com.example.nayakaghanasubrata.core.session.SessionManager
 import com.example.nayakaghanasubrata.feature.auth.data.AuthRepository
-import com.example.nayakaghanasubrata.feature.profile.data.ProfilePreferences
+import com.example.nayakaghanasubrata.feature.map.background.PresenceSyncCoordinator
+import com.example.nayakaghanasubrata.feature.notification.data.NotificationSubscriptionCoordinator
 import com.example.nayakaghanasubrata.feature.profile.data.ProfileRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -38,6 +41,8 @@ enum class AppScreen {
     MAP,
     FAMILIES,
     PROFILE,
+    ANALYTICS,
+    CUSTOMIZE_PIN,
     CREATE_FAMILY,
     FAMILY_DETAIL,
 }
@@ -65,16 +70,16 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     private val sessionManager = SessionManager(application.applicationContext)
     private val authRepository = AuthRepository(sessionManager)
     private val profileRepository = ProfileRepository(sessionManager)
-    private val profilePreferences = ProfilePreferences(application.applicationContext)
     private val networkMonitor = NetworkMonitor(application.applicationContext)
+    private val preferencesRepository = AppPreferencesRepository(application.applicationContext)
 
     private val _uiState = MutableStateFlow(UiState())
     val uiState: StateFlow<UiState> = _uiState.asStateFlow()
 
     init {
         observeNetwork()
-        observeProfilePreferences()
         observeSession()
+        observePreferences()
     }
 
     fun onEmailChanged(value: String) {
@@ -141,7 +146,9 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     fun confirmSignOut() {
         viewModelScope.launch {
+            NotificationSubscriptionCoordinator.unsubscribeBeforeLogout(getApplication())
             authRepository.logout()
+            PresenceSyncCoordinator.sync(getApplication())
             _uiState.update {
                 it.copy(
                     user = null,
@@ -170,6 +177,14 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(screen = AppScreen.PROFILE) }
     }
 
+    fun openAnalytics() {
+        _uiState.update { it.copy(screen = AppScreen.ANALYTICS) }
+    }
+
+    fun openCustomizePin() {
+        _uiState.update { it.copy(screen = AppScreen.CUSTOMIZE_PIN) }
+    }
+
     fun openCreateFamily() {
         _uiState.update { it.copy(screen = AppScreen.CREATE_FAMILY) }
     }
@@ -179,8 +194,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun backToMainFromSubScreen() {
-        val tab = uiState.value.selectedTab
-        selectTab(tab)
+        selectTab(uiState.value.selectedTab)
     }
 
     fun openEditNameSheet() {
@@ -209,6 +223,20 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         _uiState.update { it.copy(editNameInput = value) }
     }
 
+    fun setNotificationsEnabled(enabled: Boolean) {
+        preferencesRepository.setNotificationEnabled(enabled)
+        _uiState.update { it.copy(notificationsEnabled = enabled) }
+        NotificationSubscriptionCoordinator.sync(getApplication())
+    }
+
+    fun setShareLocationEnabled(enabled: Boolean) {
+        preferencesRepository.setShareLocationEnabled(enabled)
+        _uiState.update { it.copy(shareLocationEnabled = enabled) }
+        viewModelScope.launch {
+            PresenceSyncCoordinator.sync(getApplication())
+        }
+    }
+
     fun saveName() {
         val name = uiState.value.editNameInput.trim()
 
@@ -222,11 +250,18 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
+        if (name.length !in 3..60) {
+            setFeedback("Display name must be between 3 and 60 characters.")
+            return
+        }
+
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, feedbackMessage = null) }
             runCatching {
                 profileRepository.updateName(name)
             }.onSuccess { user ->
+                NotificationSubscriptionCoordinator.sync(getApplication())
+                PresenceSyncCoordinator.sync(getApplication())
                 _uiState.update {
                     it.copy(
                         loading = false,
@@ -239,16 +274,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 handleFailure(throwable)
             }
         }
-    }
-
-    fun setNotificationsEnabled(enabled: Boolean) {
-        profilePreferences.setNotificationsEnabled(enabled)
-        setFeedback(if (enabled) "Notifications enabled" else "Notifications disabled")
-    }
-
-    fun setShareLocationEnabled(enabled: Boolean) {
-        profilePreferences.setShareLocationEnabled(enabled)
-        setFeedback(if (enabled) "Location sharing enabled" else "Location sharing disabled")
     }
 
     fun uploadProfilePhotoFromUri(uri: Uri) {
@@ -272,6 +297,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             sessionManager.tokenFlow.collectLatest { token ->
                 if (token.isNullOrBlank()) {
+                    PresenceSyncCoordinator.sync(getApplication())
                     _uiState.update {
                         it.copy(
                             tokenChecked = true,
@@ -283,6 +309,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 } else {
                     if (sessionManager.isSessionExpiredNow()) {
                         sessionManager.clearSession()
+                        PresenceSyncCoordinator.sync(getApplication())
                         _uiState.update {
                             it.copy(
                                 tokenChecked = true,
@@ -311,14 +338,15 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun observeProfilePreferences() {
+    private fun observePreferences() {
         viewModelScope.launch {
-            profilePreferences.notificationsEnabledFlow.collectLatest { enabled ->
+            preferencesRepository.notificationEnabledFlow.collectLatest { enabled ->
                 _uiState.update { it.copy(notificationsEnabled = enabled) }
             }
         }
+
         viewModelScope.launch {
-            profilePreferences.shareLocationEnabledFlow.collectLatest { enabled ->
+            preferencesRepository.shareLocationEnabledFlow.collectLatest { enabled ->
                 _uiState.update { it.copy(shareLocationEnabled = enabled) }
             }
         }
@@ -340,6 +368,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             runCatching {
                 profileRepository.getMe()
             }.onSuccess { user ->
+                NotificationSubscriptionCoordinator.sync(getApplication())
+                PresenceSyncCoordinator.sync(getApplication())
                 _uiState.update {
                     it.copy(
                         loading = false,
@@ -369,10 +399,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             }
 
             else -> {
+                Log.e(TAG, "AppViewModel request failed", throwable)
                 _uiState.update {
                     it.copy(
                         loading = false,
-                        feedbackMessage = throwable.message ?: "Request failed",
+                        feedbackMessage = "We couldn't finish that request right now. Please try again.",
                     )
                 }
             }
@@ -388,8 +419,10 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, feedbackMessage = null, profilePhotoSheetVisible = false) }
             runCatching {
+                val bitmap = withContext(Dispatchers.IO) { bitmapProvider() }
+                    ?: throw IllegalArgumentException("Unable to decode the selected image")
                 val bytes = withContext(Dispatchers.IO) {
-                    bitmapProvider().toProfileUploadBytes()
+                    bitmap.toProfileUploadBytes()
                 }
                 profileRepository.uploadProfilePhoto(bytes)
             }.onSuccess { user ->
@@ -414,7 +447,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         return if (throwable is HttpException && throwable.code() == 401) {
             "Email atau password salah. Silakan coba lagi."
         } else {
-            throwable.message ?: "Login failed"
+            Log.e(TAG, "Login failed", throwable)
+            "Login failed. Please try again."
         }
     }
 
@@ -456,6 +490,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     companion object {
+        private const val TAG = "AppViewModel"
         private const val MAX_PROFILE_PHOTO_BYTES = 500 * 1024
         private const val MAX_PROFILE_PHOTO_SIDE_PX = 1024
     }

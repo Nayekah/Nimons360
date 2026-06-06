@@ -26,6 +26,7 @@ import android.view.animation.AnimationUtils
 import android.view.animation.LinearInterpolator
 import android.widget.ArrayAdapter
 import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
@@ -38,7 +39,9 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.example.nayakaghanasubrata.R
+import com.example.nayakaghanasubrata.core.preferences.AppPreferencesRepository
 import com.example.nayakaghanasubrata.databinding.FragmentMapBinding
+import com.example.nayakaghanasubrata.feature.map.custompin.CustomPinCatalog
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
 import com.google.android.gms.location.LocationRequest
@@ -71,6 +74,7 @@ import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.infowindow.InfoWindow
 import java.util.Locale
 import java.util.concurrent.TimeUnit
+import java.time.LocalTime
 import kotlin.coroutines.resume
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -91,6 +95,7 @@ class MapFragment : Fragment() {
     private val favoriteMarkerMap = mutableMapOf<Long, Marker>()
     private var selfMarkerOverlay: MemberMarkerOverlay? = null
     private var searchResultOverlay: Marker? = null
+    private lateinit var preferencesRepository: AppPreferencesRepository
     private lateinit var searchSuggestionAdapter: ArrayAdapter<String>
     private var searchSuggestions: List<SearchSuggestion> = emptyList()
     private lateinit var searchPrefs: android.content.SharedPreferences
@@ -210,6 +215,7 @@ class MapFragment : Fragment() {
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         viewModel.initSession()
+        preferencesRepository = AppPreferencesRepository(requireContext())
         searchPrefs = requireContext().getSharedPreferences(SEARCH_PREFS_NAME, Context.MODE_PRIVATE)
         recentQueries.clear()
         recentQueries.addAll(loadRecentQueries())
@@ -317,6 +323,12 @@ class MapFragment : Fragment() {
         binding.btnCloseUserInfo.setOnClickListener {
             hideUserInfoCard()
             viewModel.onDismissMarkerInfo()
+        }
+
+        binding.btnSendGreeting.setOnClickListener {
+            val marker = viewModel.uiState.value.selectedMarker ?: return@setOnClickListener
+            val message = defaultGreetingFor(marker.fullName)
+            viewModel.sendGreetingToSelectedMarker(message)
         }
 
         binding.btnBookmarkLocations.setOnClickListener {
@@ -471,6 +483,10 @@ class MapFragment : Fragment() {
                 viewModel.uiState.collect { state ->
                     updateFamilyChips(state)
                     updateMarkers(state)
+                    state.errorMessage?.let { message ->
+                        Toast.makeText(requireContext(), message, Toast.LENGTH_SHORT).show()
+                        viewModel.consumeErrorMessage()
+                    }
                     state.selectedMarker?.let { showUserInfoCard(it) }
                         ?: run { if (binding.userInfoCard.visibility == View.VISIBLE) hideUserInfoCard() }
                 }
@@ -599,10 +615,13 @@ class MapFragment : Fragment() {
 
         selfMarkerOverlay?.let { mapView.overlays.remove(it) }
         val overlay = runCatching {
+            val selectedPinFile = preferencesRepository.getSelectedCustomPin()
+                ?.let { CustomPinCatalog.resolveFile(requireContext(), it) }
             MemberMarkerOverlay(
                 mapView = mapView,
                 memberMarker = selfMarker,
                 context = requireContext(),
+                customPinFile = selectedPinFile,
                 onClick = { viewModel.onMarkerTapped(it) }
             )
         }.getOrElse { throwable ->
@@ -618,6 +637,8 @@ class MapFragment : Fragment() {
     }
 
     private fun showUserInfoCard(marker: MemberMarker) {
+        val sharedFamilies = resolveFamilyNamesForMarker(marker)
+        val greetingMessage = defaultGreetingFor(marker.fullName)
         with(binding) {
             tvUserName.text = marker.fullName
             tvUserEmail.text = marker.email
@@ -625,9 +646,14 @@ class MapFragment : Fragment() {
             tvBatteryLevel.text = "${marker.batteryLevel}%"
             tvLocationCoords.text = "%.3f, %.3f".format(marker.latitude, marker.longitude)
             tvNetworkType.text = if (marker.internetStatus == "wifi") "Wi-Fi" else "Mobile"
+            tvGreetingTitle.text = greetingMessage
+            tvGreetingMeta.text = "${currentGreetingLabel()} · ${currentGreetingTimeLabel()}"
+            tvGreetingSubtitle.text = "Auto-selected based on current time"
+            btnSendGreeting.text = "Send $greetingMessage"
             ivNetworkIcon.setImageResource(
                 if (marker.internetStatus == "wifi") R.drawable.ic_wifi else R.drawable.ic_mobile_data
             )
+            renderFamilyBadges(sharedFamilies)
 
             if (userInfoCard.visibility != View.VISIBLE) {
                 userInfoCard.visibility = View.VISIBLE
@@ -635,6 +661,63 @@ class MapFragment : Fragment() {
             }
         }
     }
+
+    private fun renderFamilyBadges(families: List<String>) {
+        val container = binding.memberFamilyBadgeContainer
+        container.removeAllViews()
+        binding.memberFamilyBadgeScroll.visibility = if (families.isEmpty()) View.GONE else View.VISIBLE
+        families.forEachIndexed { index, familyName ->
+            val badge = TextView(requireContext()).apply {
+                text = familyName
+                textSize = 12f
+                setTextColor(Color.parseColor("#2D7DD2"))
+                setPadding(dp(12), dp(6), dp(12), dp(6))
+                background = AppCompatResources.getDrawable(requireContext(), R.drawable.bg_family_badge)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                ).apply {
+                    marginEnd = if (index == families.lastIndex) 0 else dp(8)
+                }
+            }
+            container.addView(badge)
+        }
+    }
+
+    private fun resolveFamilyNamesForMarker(marker: MemberMarker): List<String> {
+        val state = viewModel.uiState.value
+        val familyIds = state.memberFamilyIds[marker.userId].orEmpty()
+        return state.familyChips
+            .filter { chip -> chip.id != 0 && familyIds.contains(chip.id) }
+            .map { it.name }
+    }
+
+    private fun currentGreetingLabel(): String {
+        return when {
+            LocalTime.now().hour < 12 -> "MORNING"
+            LocalTime.now().hour < 18 -> "AFTERNOON"
+            else -> "NIGHT"
+        }
+    }
+
+    private fun currentGreetingTimeLabel(): String {
+        val now = LocalTime.now()
+        val hour = ((now.hour + 11) % 12) + 1
+        val minute = now.minute.toString().padStart(2, '0')
+        val suffix = if (now.hour < 12) "AM" else "PM"
+        return "$hour:$minute $suffix"
+    }
+
+    private fun defaultGreetingFor(fullName: String): String {
+        val firstName = fullName.split(" ").firstOrNull().orEmpty().ifBlank { "there" }
+        return when {
+            LocalTime.now().hour < 12 -> "Good Morning, $firstName!"
+            LocalTime.now().hour < 18 -> "Good Afternoon, $firstName!"
+            else -> "Good Night, $firstName!"
+        }
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun hideUserInfoCard() {
         val binding = _binding ?: return
