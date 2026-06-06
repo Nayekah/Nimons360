@@ -1,6 +1,7 @@
 package com.example.nayakaghanasubrata.feature.family.presentation
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.compose.foundation.Image
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -47,6 +49,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
@@ -82,9 +85,11 @@ fun FamilyDetailScreen(
 ) {
     val iconRes = FamilyIconCatalog.fromUrl(family.iconUrl)?.drawableResId ?: R.drawable.family_icon_1
     val context = LocalContext.current
+    val isLandscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     var showQrSheet by remember { mutableStateOf(false) }
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
     val scope = rememberCoroutineScope()
+    val contentHorizontalPadding = if (isLandscape) 12.dp else 20.dp
 
     if (joinDialogVisible) {
         AppInputDialog(
@@ -153,7 +158,10 @@ fun FamilyDetailScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 24.dp),
+                    .padding(
+                        horizontal = contentHorizontalPadding,
+                        vertical = 24.dp,
+                    ),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -191,64 +199,158 @@ fun FamilyDetailScreen(
             }
         }
 
-        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp)) {
-            FamilyInfoPanel(
-                family = family,
-                onOpenJoinDialog = onOpenJoinDialog,
-            )
-
-            if (family.isMember) {
-                Spacer(modifier = Modifier.height(16.dp))
-                FamilyActionRow(
-                    onSendMessageClick = onSendMessageClick,
-                    onShareFamilyLink = { shareFamilyLink(context, family.id, family.familyCode ?: "") },
-                    onShareQrClick = {
-                        scope.launch {
-                            val bitmap = withContext(Dispatchers.Default) {
-                                val deepLink = "nimons360://family/${family.id}?code=${family.familyCode ?: ""}"
-                                QrCodeGenerator.generate(deepLink)
-                            }
-                            qrBitmap = bitmap
-                            showQrSheet = true
-                        }
-                    },
-                )
-            }
-
-            Spacer(modifier = Modifier.height(22.dp))
-            SectionLabel(
-                title = "People in this family",
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                color = Color.White,
-                border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
+        if (isLandscape) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(
+                        horizontal = contentHorizontalPadding,
+                        vertical = 18.dp,
+                    ),
+                horizontalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Column {
-                    family.members.forEachIndexed { index, member ->
-                        MemberRow(member = member, revealDetails = family.isMember)
-                        if (index != family.members.lastIndex) {
-                            HorizontalDivider(color = Color(0xFFF0ECF4))
+                Column(modifier = Modifier.weight(1f)) {
+                    FamilyInfoPanel(
+                        family = family,
+                        onOpenJoinDialog = onOpenJoinDialog,
+                    )
+                    if (family.isMember) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        FamilyActionRow(
+                            onSendMessageClick = onSendMessageClick,
+                            onShareFamilyLink = { shareFamilyLink(context, family.id, family.familyCode ?: "") },
+                            onShareQrClick = {
+                                scope.launch {
+                                    val bitmap = withContext(Dispatchers.Default) {
+                                        val deepLink = "nimons360://family/${family.id}?code=${family.familyCode ?: ""}"
+                                        QrCodeGenerator.generate(deepLink)
+                                    }
+                                    qrBitmap = bitmap
+                                    showQrSheet = true
+                                }
+                            },
+                        )
+                    }
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    SectionLabel(
+                        title = "People in this family",
+                        subtitle = if (family.isMember) {
+                            "Everyone in the group, in one place"
+                        } else {
+                            "Some details stay hidden until you join"
+                        },
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 320.dp),
+                        shape = RoundedCornerShape(22.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
+                    ) {
+                        Column(
+                            modifier = Modifier.verticalScroll(rememberScrollState())
+                        ) {
+                            family.members.forEachIndexed { index, member ->
+                                MemberRow(member = member, revealDetails = family.isMember)
+                                if (index != family.members.lastIndex) {
+                                    HorizontalDivider(color = Color(0xFFF0ECF4))
+                                }
+                            }
+                        }
+                    }
+                    if (family.isMember) {
+                        Spacer(modifier = Modifier.height(18.dp))
+                        OutlinedButton(
+                            onClick = onOpenLeaveDialog,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, Color(0xFFE4C7CC)),
+                        ) {
+                            Text(
+                                text = "Leave this family",
+                                color = Color(0xFFB12B2B),
+                            )
                         }
                     }
                 }
             }
+        } else {
+            Column(
+                modifier = Modifier.padding(
+                    horizontal = contentHorizontalPadding,
+                    vertical = 18.dp,
+                )
+            ) {
+                FamilyInfoPanel(
+                    family = family,
+                    onOpenJoinDialog = onOpenJoinDialog,
+                )
 
-            if (family.isMember) {
-                Spacer(modifier = Modifier.height(18.dp))
-                OutlinedButton(
-                    onClick = onOpenLeaveDialog,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, Color(0xFFE4C7CC)),
-                ) {
-                    Text(
-                        text = "Leave this family",
-                        color = Color(0xFFB12B2B),
+                if (family.isMember) {
+                    Spacer(modifier = Modifier.height(16.dp))
+                    FamilyActionRow(
+                        onSendMessageClick = onSendMessageClick,
+                        onShareFamilyLink = { shareFamilyLink(context, family.id, family.familyCode ?: "") },
+                        onShareQrClick = {
+                            scope.launch {
+                                val bitmap = withContext(Dispatchers.Default) {
+                                    val deepLink = "nimons360://family/${family.id}?code=${family.familyCode ?: ""}"
+                                    QrCodeGenerator.generate(deepLink)
+                                }
+                                qrBitmap = bitmap
+                                showQrSheet = true
+                            }
+                        },
                     )
+                }
+
+                Spacer(modifier = Modifier.height(22.dp))
+                SectionLabel(
+                    title = "People in this family",
+                    subtitle = if (family.isMember) {
+                        "Everyone in the group, in one place"
+                    } else {
+                        "Some details stay hidden until you join"
+                    },
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 400.dp),
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
+                ) {
+                    Column(
+                        modifier = Modifier.verticalScroll(rememberScrollState())
+                    ) {
+                        family.members.forEachIndexed { index, member ->
+                            MemberRow(member = member, revealDetails = family.isMember)
+                            if (index != family.members.lastIndex) {
+                                HorizontalDivider(color = Color(0xFFF0ECF4))
+                            }
+                        }
+                    }
+                }
+
+                if (family.isMember) {
+                    Spacer(modifier = Modifier.height(18.dp))
+                    OutlinedButton(
+                        onClick = onOpenLeaveDialog,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, Color(0xFFE4C7CC)),
+                    ) {
+                        Text(
+                            text = "Leave this family",
+                            color = Color(0xFFB12B2B),
+                        )
+                    }
                 }
             }
         }
