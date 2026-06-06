@@ -26,6 +26,7 @@ data class LocationAnalyticsSummary(
     val activeDays: Int,
     val graphPoints: List<DailyDistancePoint>,
     val recentLocations: List<RecentLocationItem>,
+    val allGraphPoints: Map<YearMonth, List<DailyDistancePoint>> = emptyMap(),
 )
 
 object LocationAnalyticsCalculator {
@@ -42,14 +43,15 @@ object LocationAnalyticsCalculator {
                 activeDays = 0,
                 graphPoints = emptyList(),
                 recentLocations = emptyList(),
+                allGraphPoints = emptyMap(),
             )
         }
 
         val sortedHistory = history.sortedBy { it.recordedAtMillis }
-        val totalDistanceKm = sortedHistory.windowed(size = 2, step = 1, partialWindows = false)
-            .sumOf { (first, second) -> distanceKm(first, second) }
+        val movementSegments = sortedHistory.analyticsMovementSegments()
+        val totalDistanceKm = movementSegments.sumOf { it.distanceKm }
 
-        val activeDates = sortedHistory.map {
+        val activeDates = movementSegments.map {
             Instant.ofEpochMilli(it.recordedAtMillis).atZone(zoneId).toLocalDate()
         }.distinct()
 
@@ -62,8 +64,9 @@ object LocationAnalyticsCalculator {
         }
 
         val currentMonth = YearMonth.now(zoneId)
-        val graphPoints = buildGraphPoints(sortedHistory, currentMonth, zoneId)
-        val recentLocations = sortedHistory.takeLast(10).asReversed().map {
+        val allGraphPoints = buildAllGraphPoints(movementSegments, zoneId)
+        val graphPoints = buildGraphPoints(movementSegments, currentMonth, zoneId)
+        val recentLocations = sortedHistory.takeLast(MAX_RECENT_LOCATIONS).asReversed().map {
             RecentLocationItem(
                 recordedAtMillis = it.recordedAtMillis,
                 latitude = it.latitude,
@@ -78,19 +81,29 @@ object LocationAnalyticsCalculator {
             activeDays = activeDates.size,
             graphPoints = graphPoints,
             recentLocations = recentLocations,
+            allGraphPoints = allGraphPoints,
         )
     }
 
+    private fun buildAllGraphPoints(
+        movementSegments: List<MovementSegment>,
+        zoneId: ZoneId,
+    ): Map<YearMonth, List<DailyDistancePoint>> {
+        return movementSegments
+            .groupBy { segment -> YearMonth.from(Instant.ofEpochMilli(segment.recordedAtMillis).atZone(zoneId)) }
+            .mapValues { (month, segments) -> buildGraphPoints(segments, month, zoneId) }
+    }
+
     private fun buildGraphPoints(
-        history: List<LocationHistoryEntity>,
+        movementSegments: List<MovementSegment>,
         month: YearMonth,
         zoneId: ZoneId,
     ): List<DailyDistancePoint> {
         val dailyDistance = linkedMapOf<LocalDate, Double>()
-        history.windowed(size = 2, step = 1, partialWindows = false).forEach { (first, second) ->
-            val date = Instant.ofEpochMilli(second.recordedAtMillis).atZone(zoneId).toLocalDate()
+        movementSegments.forEach { segment ->
+            val date = Instant.ofEpochMilli(segment.recordedAtMillis).atZone(zoneId).toLocalDate()
             if (YearMonth.from(date) == month) {
-                dailyDistance[date] = (dailyDistance[date] ?: 0.0) + distanceKm(first, second)
+                dailyDistance[date] = (dailyDistance[date] ?: 0.0) + segment.distanceKm
             }
         }
         return dailyDistance.entries.map { entry ->
@@ -114,4 +127,32 @@ object LocationAnalyticsCalculator {
     }
 
     private fun Double.roundToTwoDecimals(): Double = (this * 100.0).roundToInt() / 100.0
+
+    private fun List<LocationHistoryEntity>.analyticsMovementSegments(): List<MovementSegment> {
+        return windowed(size = 2, step = 1, partialWindows = false).mapNotNull { (first, second) ->
+            val distanceKm = distanceKm(first, second)
+            val elapsedSeconds = ((second.recordedAtMillis - first.recordedAtMillis) / 1000.0).coerceAtLeast(0.0)
+            val distanceMeters = distanceKm * 1000.0
+            val speedMetersPerSecond = if (elapsedSeconds > 0.0) distanceMeters / elapsedSeconds else 0.0
+
+            when {
+                elapsedSeconds <= 0.0 -> null
+                distanceMeters < MIN_ANALYTICS_SEGMENT_METERS -> null
+                speedMetersPerSecond > MAX_REASONABLE_MOVEMENT_METERS_PER_SECOND -> null
+                else -> MovementSegment(
+                    recordedAtMillis = second.recordedAtMillis,
+                    distanceKm = distanceKm,
+                )
+            }
+        }
+    }
+
+    private data class MovementSegment(
+        val recordedAtMillis: Long,
+        val distanceKm: Double,
+    )
+
+    private const val MAX_RECENT_LOCATIONS = 20
+    private const val MIN_ANALYTICS_SEGMENT_METERS = 15.0
+    private const val MAX_REASONABLE_MOVEMENT_METERS_PER_SECOND = 8.0
 }
