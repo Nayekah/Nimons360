@@ -4,7 +4,7 @@
     android:id="@+id/profileRoot"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#F6F5F8"
+    android:background="#F6F9FC"
     android:fillViewport="true">
 
     <LinearLayout
@@ -65,7 +65,7 @@
                     android:contentDescription="Edit profile photo"
                     android:padding="8dp"
                     android:src="@android:drawable/ic_menu_camera"
-                    android:tint="#FFFFFF" />
+                    android:tint="@color/action_blue" />
             </FrameLayout>
 
             <TextView
@@ -84,20 +84,34 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:text="13522122@std.stei.itb.ac.id"
-                android:textColor="#7A7689"
+                android:textColor="#667085"
                 android:textSize="13sp" />
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/editNameButton"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:backgroundTint="#D7E4F5"
-                android:minHeight="44dp"
-                android:paddingHorizontal="18dp"
+                android:layout_height="40dp"
+                android:layout_marginTop="14dp"
+                android:backgroundTint="@color/action_blue"
+                android:elevation="0dp"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minWidth="0dp"
+                android:minHeight="0dp"
+                android:paddingStart="16dp"
+                android:paddingEnd="18dp"
                 android:text="Edit Name"
                 android:textAllCaps="false"
-                android:textColor="#1E6DC5" />
+                android:textColor="@color/white"
+                android:textSize="14sp"
+                android:textStyle="bold"
+                app:cornerRadius="20dp"
+                app:icon="@drawable/ic_edit_pencil"
+                app:iconGravity="textStart"
+                app:iconPadding="7dp"
+                app:iconSize="16dp"
+                app:iconTint="@color/white"
+                app:rippleColor="@color/action_blue_dark" />
         </LinearLayout>
 
         <TextView
@@ -106,7 +120,7 @@
             android:layout_marginTop="26dp"
             android:text="SETTINGS"
             android:textAllCaps="true"
-            android:textColor="#9892A3"
+            android:textColor="#7A8899"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -121,19 +135,12 @@
             android:paddingHorizontal="16dp"
             android:paddingVertical="12dp">
 
-            <LinearLayout
-                android:layout_width="34dp"
-                android:layout_height="34dp"
-                android:background="@drawable/bg_family_badge"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <ImageView
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
-                    android:contentDescription="Notifications"
-                    android:src="@drawable/ic_notification_bell" />
-            </LinearLayout>
+            <ImageView
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:contentDescription="Notifications"
+                android:padding="3dp"
+                android:src="@drawable/ic_notification_bell" />
 
             <TextView
                 android:layout_width="0dp"
@@ -163,20 +170,13 @@
             android:paddingHorizontal="16dp"
             android:paddingVertical="12dp">
 
-            <LinearLayout
-                android:layout_width="34dp"
-                android:layout_height="34dp"
-                android:background="@drawable/bg_family_badge"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <ImageView
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
-                    android:contentDescription="Share location"
-                    android:src="@drawable/ic_my_location"
-                    app:tint="#2D7DD2" />
-            </LinearLayout>
+            <ImageView
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:contentDescription="Share location"
+                android:padding="3dp"
+                android:src="@drawable/ic_my_location"
+                app:tint="#2D7DD2" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -197,7 +197,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="Send live presence in background"
-                    android:textColor="#8A8395"
+                    android:textColor="#667085"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -215,7 +215,7 @@
             android:layout_marginTop="26dp"
             android:text="MORE"
             android:textAllCaps="true"
-            android:textColor="#9892A3"
+            android:textColor="#7A8899"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -237,19 +237,13 @@
                 android:orientation="horizontal"
                 android:paddingHorizontal="16dp">
 
-                <LinearLayout
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
-                    android:background="@drawable/bg_family_badge"
-                    android:gravity="center">
-
-                    <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:contentDescription="Customize Pin"
-                        android:src="@drawable/ic_location_pin"
-                        app:tint="#FF4D4F" />
-                </LinearLayout>
+                <ImageView
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:contentDescription="Customize Pin"
+                    android:padding="3dp"
+                    android:src="@drawable/ic_location_pin"
+                    app:tint="#FF4D4F" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -271,7 +265,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginStart="16dp"
-                android:background="#F0ECF4" />
+                android:background="#E2E8F0" />
 
             <LinearLayout
                 android:id="@+id/analyticsRow"
@@ -284,18 +278,12 @@
                 android:orientation="horizontal"
                 android:paddingHorizontal="16dp">
 
-                <LinearLayout
-                    android:layout_width="34dp"
-                    android:layout_height="34dp"
-                    android:background="@drawable/bg_family_badge"
-                    android:gravity="center">
-
-                    <ImageView
-                        android:layout_width="18dp"
-                        android:layout_height="18dp"
-                        android:contentDescription="Analytics"
-                        android:src="@drawable/ic_analytics_chart" />
-                </LinearLayout>
+                <ImageView
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:contentDescription="Analytics"
+                    android:padding="3dp"
+                    android:src="@drawable/ic_analytics_chart" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -314,16 +302,24 @@
             </LinearLayout>
         </LinearLayout>
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/signOutButton"
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:layout_marginTop="22dp"
-            android:background="@drawable/bg_signout_surface"
+            android:backgroundTint="@color/danger_red_soft"
+            android:elevation="0dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
             android:text="Sign Out"
             android:textAllCaps="false"
-            android:textColor="#D03D3D"
-            android:textSize="17sp" />
+            android:textColor="@color/danger_red"
+            android:textSize="16sp"
+            android:textStyle="bold"
+            app:cornerRadius="16dp"
+            app:rippleColor="@color/danger_red_stroke"
+            app:strokeColor="@color/danger_red_stroke"
+            app:strokeWidth="1dp" />
 
         <TextView
             android:id="@+id/profileFooterText"
@@ -332,7 +328,7 @@
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="18dp"
             android:text="© Nimons360"
-            android:textColor="#D0CBD8"
+            android:textColor="#B8C2D0"
             android:textSize="12sp" />
     </LinearLayout>
 </ScrollView>

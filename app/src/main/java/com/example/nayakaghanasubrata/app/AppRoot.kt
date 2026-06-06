@@ -52,6 +52,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -90,8 +91,8 @@ import com.example.nayakaghanasubrata.feature.map.presentation.MapToolsViewModel
 import com.example.nayakaghanasubrata.feature.profile.presentation.ProfileScreen
 import java.net.URL
 
-private val AppTopBarColor = Color(0xFFF8F7FA)
-private val AppBottomBarColor = Color(0xFFF2F1F6)
+private val AppTopBarColor = Color(0xFFF6F9FC)
+private val AppBottomBarColor = Color(0xFFEAF1F8)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -177,6 +178,8 @@ fun Nimons360NGSApp(
                     loading = uiState.loading,
                     email = uiState.emailInput,
                     password = uiState.passwordInput,
+                    emailError = uiState.emailInputError,
+                    passwordError = uiState.passwordInputError,
                     feedbackMessage = uiState.feedbackMessage,
                     onEmailChanged = appViewModel::onEmailChanged,
                     onPasswordChanged = appViewModel::onPasswordChanged,
@@ -265,9 +268,15 @@ fun Nimons360NGSApp(
             }
 
             if (uiState.editNameSheetVisible) {
-                ModalBottomSheet(onDismissRequest = appViewModel::closeEditNameSheet) {
+                ModalBottomSheet(
+                    onDismissRequest = appViewModel::closeEditNameSheet,
+                    containerColor = Color.White,
+                    contentColor = Color(0xFF172033),
+                    dragHandle = null,
+                ) {
                     EditNameSheet(
                         editNameInput = uiState.editNameInput,
+                        editNameError = uiState.editNameInputError,
                         onEditNameInputChanged = appViewModel::onEditNameInputChanged,
                         onDismiss = appViewModel::closeEditNameSheet,
                         onSave = appViewModel::saveName,
@@ -276,7 +285,12 @@ fun Nimons360NGSApp(
             }
 
             if (uiState.profilePhotoSheetVisible) {
-                ModalBottomSheet(onDismissRequest = appViewModel::closeProfilePhotoSheet) {
+                ModalBottomSheet(
+                    onDismissRequest = appViewModel::closeProfilePhotoSheet,
+                    containerColor = Color.White,
+                    contentColor = Color(0xFF172033),
+                    dragHandle = null,
+                ) {
                     ProfilePhotoSheet(
                         onPickFromGallery = {
                             appViewModel.closeProfilePhotoSheet()
@@ -463,6 +477,7 @@ private fun MainAppScreen(
 
                     AppScreen.CREATE_FAMILY -> CreateFamilyScreen(
                         familyName = familyUiState.createFamilyName,
+                        familyNameError = familyUiState.createFamilyNameError,
                         iconOptions = FamilyIconCatalog.options,
                         selectedIconId = familyUiState.selectedFamilyIconId,
                         onFamilyNameChanged = familyViewModel::onCreateFamilyNameChanged,
@@ -476,6 +491,7 @@ private fun MainAppScreen(
                             joinDialogVisible = familyUiState.joinDialogVisible,
                             leaveDialogVisible = familyUiState.leaveDialogVisible,
                             joinFamilyCodeInput = familyUiState.joinFamilyCodeInput,
+                            joinFamilyCodeError = familyUiState.joinFamilyCodeError,
                             onJoinFamilyCodeChanged = familyViewModel::onJoinFamilyCodeChanged,
                             onOpenJoinDialog = familyViewModel::openJoinDialog,
                             onDismissJoinDialog = familyViewModel::dismissJoinDialog,
@@ -528,6 +544,7 @@ private fun AppTopBarAvatar(
 @Composable
 private fun EditNameSheet(
     editNameInput: String,
+    editNameError: String?,
     onEditNameInputChanged: (String) -> Unit,
     onDismiss: () -> Unit,
     onSave: () -> Unit,
@@ -541,14 +558,14 @@ private fun EditNameSheet(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .size(width = 46.dp, height = 4.dp)
-                .background(Color(0xFFC7C5D1), RoundedCornerShape(50)),
+                .background(Color(0xFFC9D4E2), RoundedCornerShape(50)),
         )
         Spacer(modifier = Modifier.height(18.dp))
         Text(
             text = "Edit Name",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF191822),
+            color = Color(0xFF172033),
         )
         Spacer(modifier = Modifier.height(16.dp))
         OutlinedTextField(
@@ -557,12 +574,32 @@ private fun EditNameSheet(
             label = { Text("Display Name") },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(10.dp),
+            isError = editNameError != null,
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = Color.White,
+                unfocusedContainerColor = Color.White,
+                disabledContainerColor = Color.White,
+                errorContainerColor = Color.White,
+                focusedIndicatorColor = Color(0xFF1565C0),
+                unfocusedIndicatorColor = Color(0xFFCBD5E1),
+                focusedLabelColor = Color(0xFF1565C0),
+                unfocusedLabelColor = Color(0xFF667085),
+            ),
         )
+        if (editNameError != null) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = editNameError,
+                style = MaterialTheme.typography.bodySmall,
+                color = Color(0xFFD32F2F),
+                fontWeight = FontWeight.Bold,
+            )
+        }
         Spacer(modifier = Modifier.height(8.dp))
         Text(
             text = "This name is visible to your family members",
             style = MaterialTheme.typography.bodyMedium,
-            color = Color(0xFF5F5C6C),
+            color = Color(0xFF667085),
         )
         Spacer(modifier = Modifier.height(18.dp))
         Row(
@@ -577,8 +614,8 @@ private fun EditNameSheet(
                 shape = RoundedCornerShape(28.dp),
                 border = null,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFFFFFBFE),
-                    contentColor = Color(0xFF49454F),
+                    containerColor = Color.White,
+                    contentColor = Color(0xFF344054),
                 ),
             ) {
                 Text("Cancel")
@@ -613,14 +650,14 @@ private fun ProfilePhotoSheet(
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .size(width = 46.dp, height = 4.dp)
-                .background(Color(0xFFC7C5D1), RoundedCornerShape(50)),
+                .background(Color(0xFFC9D4E2), RoundedCornerShape(50)),
         )
         Spacer(modifier = Modifier.height(18.dp))
         Text(
             text = "Profile Photo",
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF191822),
+            color = Color(0xFF172033),
         )
         Spacer(modifier = Modifier.height(16.dp))
         Button(
@@ -652,8 +689,8 @@ private fun ProfilePhotoSheet(
             shape = RoundedCornerShape(16.dp),
             border = null,
             colors = ButtonDefaults.buttonColors(
-                containerColor = Color(0xFFFFFBFE),
-                contentColor = Color(0xFF49454F),
+                containerColor = Color.White,
+                contentColor = Color(0xFF344054),
             ),
         ) {
             Text("Cancel")

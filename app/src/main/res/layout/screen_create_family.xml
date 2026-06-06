@@ -19,7 +19,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="#F8F7FA"
+            android:background="#F8FBFE"
             android:gravity="center_horizontal"
             android:orientation="vertical"
             android:paddingLeft="20dp"
@@ -59,14 +59,24 @@
                 android:layout_width="match_parent"
                 android:layout_height="1dp"
                 android:layout_marginTop="20dp"
-                android:background="#E4E0EA" />
+                android:background="#E2E8F0" />
+
+            <TextView
+                android:id="@+id/tvFamilyNameError"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:textColor="#D32F2F"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="gone" />
 
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="18dp"
                 android:text="Family name"
-                android:textColor="#6A6777"
+                android:textColor="#667085"
                 android:textSize="13sp"
                 android:textStyle="bold" />
 
@@ -93,7 +103,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:text="Your family members will see this name."
-                android:textColor="#5C5870"
+                android:textColor="#667085"
                 android:textSize="12sp" />
         </LinearLayout>
 
@@ -143,7 +153,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:text="Pick one that feels right for your family."
-                android:textColor="#5C5870"
+                android:textColor="#667085"
                 android:textSize="13sp" />
 
             <GridLayout

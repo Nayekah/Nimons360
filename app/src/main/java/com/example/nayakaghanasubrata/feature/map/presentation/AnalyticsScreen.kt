@@ -35,6 +35,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -68,12 +69,12 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlin.math.max
 
-private val ScreenBackground = Color(0xFFF7F5F8)
+private val ScreenBackground = Color(0xFFF6F9FC)
 private val PrimaryBlue = Color(0xFF1976D2)
 private val PrimaryBlueDark = Color(0xFF176CC1)
 private val TextPrimary = Color(0xFF22202A)
 private val TextSecondary = Color(0xFF74717D)
-private val DividerColor = Color(0xFFE7E3EA)
+private val DividerColor = Color(0xFFE2E8F0)
 
 @Composable
 fun AnalyticsScreen(
@@ -503,25 +504,42 @@ private fun MonthYearPickerDialog(
     var monthInput by remember { mutableStateOf(initialMonth.monthValue.toString()) }
     var yearInput by remember { mutableStateOf(initialMonth.year.toString()) }
     var error by remember { mutableStateOf<String?>(null) }
+    var monthHasError by remember { mutableStateOf(false) }
+    var yearHasError by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        textContentColor = TextPrimary,
+        titleContentColor = TextPrimary,
         title = { Text("Choose Month") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = monthInput,
-                    onValueChange = { value -> monthInput = value.filter { it.isDigit() }.take(2) },
+                    onValueChange = { value ->
+                        monthInput = value.filter { it.isDigit() }.take(2)
+                        monthHasError = false
+                        error = null
+                    },
                     label = { Text("Month (1-12)") },
+                    isError = monthHasError,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    colors = whiteTextFieldColors(),
                 )
                 OutlinedTextField(
                     value = yearInput,
-                    onValueChange = { value -> yearInput = value.filter { it.isDigit() }.take(4) },
+                    onValueChange = { value ->
+                        yearInput = value.filter { it.isDigit() }.take(4)
+                        yearHasError = false
+                        error = null
+                    },
                     label = { Text("Year") },
+                    isError = yearHasError,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    colors = whiteTextFieldColors(),
                 )
                 error?.let {
                     Text(
@@ -538,8 +556,16 @@ private fun MonthYearPickerDialog(
                     val month = monthInput.toIntOrNull()
                     val year = yearInput.toIntOrNull()
                     when {
-                        month == null || month !in 1..12 -> error = "Month must be between 1 and 12."
-                        year == null || year !in 2000..2100 -> error = "Year must be between 2000 and 2100."
+                        month == null || month !in 1..12 -> {
+                            monthHasError = true
+                            yearHasError = false
+                            error = "Month must be between 1 and 12."
+                        }
+                        year == null || year !in 2000..2100 -> {
+                            monthHasError = false
+                            yearHasError = true
+                            error = "Year must be between 2000 and 2100."
+                        }
                         else -> onConfirm(YearMonth.of(year, month))
                     }
                 },
@@ -554,6 +580,18 @@ private fun MonthYearPickerDialog(
         },
     )
 }
+
+@Composable
+private fun whiteTextFieldColors() = TextFieldDefaults.colors(
+    focusedContainerColor = Color.White,
+    unfocusedContainerColor = Color.White,
+    disabledContainerColor = Color.White,
+    errorContainerColor = Color.White,
+    focusedIndicatorColor = PrimaryBlue,
+    unfocusedIndicatorColor = Color(0xFFCBD5E1),
+    focusedLabelColor = PrimaryBlue,
+    unfocusedLabelColor = Color(0xFF667085),
+)
 
 @Composable
 private fun DailyDistanceBarChart(

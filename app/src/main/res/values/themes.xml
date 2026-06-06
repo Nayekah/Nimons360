@@ -2,9 +2,9 @@
 <resources>
 
     <style name="Theme.Nimons360NGS" parent="Theme.MaterialComponents.Light.NoActionBar">
-        <item name="colorPrimary">@color/chip_selected_bg</item>
-        <item name="colorPrimaryVariant">@color/purple_700</item>
+        <item name="colorPrimary">@color/action_blue</item>
+        <item name="colorPrimaryVariant">@color/action_blue_dark</item>
         <item name="colorSecondary">@color/network_blue</item>
-        <item name="colorAccent">@color/chip_selected_bg</item>
+        <item name="colorAccent">@color/action_blue</item>
     </style>
 </resources>

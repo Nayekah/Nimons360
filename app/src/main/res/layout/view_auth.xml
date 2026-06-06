@@ -74,6 +74,16 @@
             android:textColorHint="#646270" />
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/emailErrorText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:textColor="#D32F2F"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/passwordContainer"
         android:layout_width="match_parent"
@@ -116,6 +126,16 @@
             android:src="@drawable/ic_visibility_off"
             android:tint="#1F66BA" />
     </LinearLayout>
+
+    <TextView
+        android:id="@+id/passwordErrorText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:textColor="#D32F2F"
+        android:textSize="12sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
 
     <Button
         android:id="@+id/signInButton"

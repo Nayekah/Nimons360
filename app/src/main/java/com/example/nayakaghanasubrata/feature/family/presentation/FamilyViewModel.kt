@@ -33,12 +33,14 @@ data class FamilyUiState(
     val homeRefreshing: Boolean = false,
     val familiesRefreshing: Boolean = false,
     val createFamilyName: String = "",
+    val createFamilyNameError: String? = null,
     val selectedFamilyIconId: Int = FamilyIconCatalog.default.id,
     val createFamilyDialogVisible: Boolean = false,
     val currentFamilyDetail: FamilyDetailDto? = null,
     val joinDialogVisible: Boolean = false,
     val leaveDialogVisible: Boolean = false,
     val joinFamilyCodeInput: String = "",
+    val joinFamilyCodeError: String? = null,
     val pendingDeepLinkJoinCode: String = "",
     val familiesFilter: FamiliesFilter = FamiliesFilter.ALL,
     val familySearchQuery: String = "",
@@ -79,7 +81,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun onCreateFamilyNameChanged(value: String) {
-        _uiState.update { it.copy(createFamilyName = value) }
+        _uiState.update { it.copy(createFamilyName = value, createFamilyNameError = null, feedbackMessage = null) }
     }
 
     fun onCreateFamilyIconSelected(iconId: Int) {
@@ -95,12 +97,12 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         if (name.isBlank()) {
-            setFeedback("Please give your family a name.")
+            _uiState.update { it.copy(createFamilyNameError = "Please give your family a name.") }
             return
         }
 
         if (name.length !in 3..40 || !name.matches(Regex("^[A-Za-z0-9 ]+$"))) {
-            setFeedback("Family name must be 3-40 characters and use letters, numbers, or spaces only.")
+            _uiState.update { it.copy(createFamilyNameError = "Family name must be 3-40 characters and use letters, numbers, or spaces only.") }
             return
         }
 
@@ -162,6 +164,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                 joinDialogVisible = true,
                 leaveDialogVisible = false,
                 joinFamilyCodeInput = pendingCode.ifBlank { "" },
+                joinFamilyCodeError = null,
                 pendingDeepLinkJoinCode = "",
             )
         }
@@ -172,6 +175,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
             it.copy(
                 joinDialogVisible = false,
                 joinFamilyCodeInput = "",
+                joinFamilyCodeError = null,
             )
         }
     }
@@ -194,7 +198,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
 
     fun onJoinFamilyCodeChanged(value: String) {
         val sanitized = value.uppercase().filter { it.isLetterOrDigit() }.take(6)
-        _uiState.update { it.copy(joinFamilyCodeInput = sanitized) }
+        _uiState.update { it.copy(joinFamilyCodeInput = sanitized, joinFamilyCodeError = null, feedbackMessage = null) }
     }
 
     fun confirmCreateFamily() {
@@ -207,12 +211,12 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         if (name.isBlank()) {
-            setFeedback("Please give your family a name.")
+            _uiState.update { it.copy(createFamilyNameError = "Please give your family a name.") }
             return
         }
 
         if (name.length !in 3..40 || !name.matches(Regex("^[A-Za-z0-9 ]+$"))) {
-            setFeedback("Family name must be 3-40 characters and use letters, numbers, or spaces only.")
+            _uiState.update { it.copy(createFamilyNameError = "Family name must be 3-40 characters and use letters, numbers, or spaces only.") }
             return
         }
 
@@ -232,12 +236,14 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                     state.copy(
                         loading = false,
                         createFamilyName = "",
+                        createFamilyNameError = null,
                         selectedFamilyIconId = FamilyIconCatalog.default.id,
                         createFamilyDialogVisible = false,
                         currentFamilyDetail = family,
                         joinDialogVisible = false,
                         leaveDialogVisible = false,
                         joinFamilyCodeInput = "",
+                        joinFamilyCodeError = null,
                         shouldNavigateToFamilyDetail = true,
                         feedbackMessage = "Family created. You're in.",
                         homeLoadedOnce = true,
@@ -275,7 +281,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         if (code.length != 6) {
-            setFeedback("Please enter the 6-character family code.")
+            _uiState.update { it.copy(joinFamilyCodeError = "Please enter the 6-character family code.") }
             return
         }
 
@@ -299,6 +305,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                         joinDialogVisible = false,
                         leaveDialogVisible = false,
                         joinFamilyCodeInput = "",
+                        joinFamilyCodeError = null,
                         feedbackMessage = "You're now part of this family.",
                         homeLoadedOnce = true,
                     ).withVisibleFamilies(
@@ -313,7 +320,18 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 }
             }.onFailure { throwable ->
-                handleFailure(throwable)
+                if (throwable is SessionExpiredException) {
+                    handleFailure(throwable)
+                } else {
+                    Log.e(TAG, "Join family failed", throwable)
+                    _uiState.update {
+                        it.copy(
+                            loading = false,
+                            joinFamilyCodeError = "Wrong Family Code!",
+                            feedbackMessage = null,
+                        )
+                    }
+                }
             }
         }
     }
@@ -359,6 +377,7 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
                         joinDialogVisible = false,
                         leaveDialogVisible = false,
                         joinFamilyCodeInput = "",
+                        joinFamilyCodeError = null,
                         feedbackMessage = "You left the family.",
                         homeLoadedOnce = true,
                     ).withVisibleFamilies(

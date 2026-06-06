@@ -24,16 +24,16 @@ private val LightColorScheme = lightColorScheme(
     tertiary = BlueSurfaceTint,
     onTertiary = Color.White,
     background = AppSurface,
-    onBackground = Color(0xFF1C1B1F),
+    onBackground = Color(0xFF172033),
     surface = AppSurface,
-    onSurface = Color(0xFF1C1B1F),
+    onSurface = Color(0xFF172033),
     surfaceVariant = AppSurfaceVariant,
     onSurfaceVariant = Color(0xFF5F6B7A),
     outline = AppOutline,
 )
 
-private val AppStatusBarColor = Color(0xFFF8F7FA)
-private val AppNavigationBarColor = Color(0xFFF2F1F6)
+private val AppStatusBarColor = Color(0xFFF6F9FC)
+private val AppNavigationBarColor = Color(0xFFEAF1F8)
 
 @Composable
 fun Nimons360NGSTheme(

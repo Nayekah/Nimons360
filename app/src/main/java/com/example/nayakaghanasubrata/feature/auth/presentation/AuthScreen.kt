@@ -14,14 +14,14 @@ fun AuthScreen(
     loading: Boolean,
     email: String,
     password: String,
+    emailError: String?,
+    passwordError: String?,
     feedbackMessage: String?,
     onEmailChanged: (String) -> Unit,
     onPasswordChanged: (String) -> Unit,
     onLoginClick: () -> Unit,
 ) {
     AndroidViewBinding(ViewAuthBinding::inflate) {
-        val watcherTag = "text_watcher_bound"
-
         if (emailInput.text?.toString() != email) {
             emailInput.setText(email)
             emailInput.setSelection(email.length)
@@ -32,14 +32,14 @@ fun AuthScreen(
             passwordInput.setSelection(password.length)
         }
 
-        if (emailInput.getTag() != watcherTag) {
+        if (emailInput.getTag(R.id.tag_auth_email_watcher) != true) {
             emailInput.doAfterTextChanged { onEmailChanged(it?.toString().orEmpty()) }
-            emailInput.setTag(watcherTag)
+            emailInput.setTag(R.id.tag_auth_email_watcher, true)
         }
 
-        if (passwordInput.getTag() != watcherTag) {
+        if (passwordInput.getTag(R.id.tag_auth_password_watcher) != true) {
             passwordInput.doAfterTextChanged { onPasswordChanged(it?.toString().orEmpty()) }
-            passwordInput.setTag(watcherTag)
+            passwordInput.setTag(R.id.tag_auth_password_watcher, true)
         }
 
         var isPasswordVisible = passwordInput.transformationMethod is HideReturnsTransformationMethod
@@ -68,6 +68,18 @@ fun AuthScreen(
 
         signInButton.isEnabled = !loading
         signInButton.setOnClickListener { onLoginClick() }
+
+        emailContainer.setBackgroundResource(
+            if (emailError.isNullOrBlank()) R.drawable.bg_input_box else R.drawable.bg_input_box_error,
+        )
+        emailErrorText.visibility = if (emailError.isNullOrBlank()) View.GONE else View.VISIBLE
+        emailErrorText.text = emailError.orEmpty()
+
+        passwordContainer.setBackgroundResource(
+            if (passwordError.isNullOrBlank()) R.drawable.bg_input_box else R.drawable.bg_input_box_error,
+        )
+        passwordErrorText.visibility = if (passwordError.isNullOrBlank()) View.GONE else View.VISIBLE
+        passwordErrorText.text = passwordError.orEmpty()
 
         if (feedbackMessage.isNullOrBlank()) {
             feedbackText.visibility = View.GONE

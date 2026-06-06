@@ -55,10 +55,13 @@ data class UiState(
     val selectedTab: MainTab = MainTab.HOME,
     val emailInput: String = "",
     val passwordInput: String = "",
+    val emailInputError: String? = null,
+    val passwordInputError: String? = null,
     val signOutDialogVisible: Boolean = false,
     val editNameSheetVisible: Boolean = false,
     val profilePhotoSheetVisible: Boolean = false,
     val editNameInput: String = "",
+    val editNameInputError: String? = null,
     val notificationsEnabled: Boolean = true,
     val shareLocationEnabled: Boolean = true,
     val profileImageCacheBust: Long = 0L,
@@ -86,11 +89,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun onEmailChanged(value: String) {
-        _uiState.update { it.copy(emailInput = value) }
+        _uiState.update { it.copy(emailInput = value, emailInputError = null, feedbackMessage = null) }
     }
 
     fun onPasswordChanged(value: String) {
-        _uiState.update { it.copy(passwordInput = value) }
+        _uiState.update { it.copy(passwordInput = value, passwordInputError = null, feedbackMessage = null) }
     }
 
     fun login() {
@@ -103,12 +106,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         if (!isValidCampusEmail(email)) {
-            setFeedback("Email tidak valid")
+            _uiState.update { it.copy(emailInputError = "Email tidak valid") }
             return
         }
 
         if (password.isBlank()) {
-            setFeedback("Password must not be empty")
+            _uiState.update { it.copy(passwordInputError = "Password must not be empty") }
             return
         }
 
@@ -126,6 +129,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         selectedTab = MainTab.HOME,
                         emailInput = "",
                         passwordInput = "",
+                        emailInputError = null,
+                        passwordInputError = null,
                         feedbackMessage = "Login successful",
                     )
                 }
@@ -133,6 +138,8 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 _uiState.update {
                     it.copy(
                         loading = false,
+                        emailInputError = "Email atau password salah.",
+                        passwordInputError = "Email atau password salah.",
                         feedbackMessage = resolveLoginErrorMessage(throwable),
                     )
                 }
@@ -223,6 +230,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             it.copy(
                 editNameSheetVisible = true,
                 editNameInput = currentName,
+                editNameInputError = null,
             )
         }
     }
@@ -236,11 +244,11 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun closeEditNameSheet() {
-        _uiState.update { it.copy(editNameSheetVisible = false) }
+        _uiState.update { it.copy(editNameSheetVisible = false, editNameInputError = null) }
     }
 
     fun onEditNameInputChanged(value: String) {
-        _uiState.update { it.copy(editNameInput = value) }
+        _uiState.update { it.copy(editNameInput = value, editNameInputError = null) }
     }
 
     fun setNotificationsEnabled(enabled: Boolean) {
@@ -266,12 +274,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         }
 
         if (name.isBlank()) {
-            setFeedback("Name must not be empty")
+            _uiState.update { it.copy(editNameInputError = "Name must not be empty") }
             return
         }
 
         if (name.length !in 3..60) {
-            setFeedback("Display name must be between 3 and 60 characters.")
+            _uiState.update { it.copy(editNameInputError = "Display name must be between 3 and 60 characters.") }
             return
         }
 
@@ -287,6 +295,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         loading = false,
                         user = user,
                         editNameSheetVisible = false,
+                        editNameInputError = null,
                         feedbackMessage = "Profile updated",
                     )
                 }

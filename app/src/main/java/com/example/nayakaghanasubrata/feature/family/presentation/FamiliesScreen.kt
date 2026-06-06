@@ -70,7 +70,7 @@ fun FamiliesScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF4F3F8))
+            .background(Color(0xFFF6F9FC))
             .pullRefresh(pullRefreshState),
     ) {
         LazyColumn(
@@ -95,9 +95,9 @@ fun FamiliesScreen(
                         },
                         shape = RoundedCornerShape(24.dp),
                         colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color(0xFFEDEAF3),
-                            unfocusedContainerColor = Color(0xFFEDEAF3),
-                            disabledContainerColor = Color(0xFFEDEAF3),
+                            focusedContainerColor = Color.White,
+                            unfocusedContainerColor = Color.White,
+                            disabledContainerColor = Color.White,
                             focusedIndicatorColor = Color.Transparent,
                             unfocusedIndicatorColor = Color.Transparent,
                         ),
@@ -200,7 +200,7 @@ private fun FamiliesSectionHeader(
             Text(
                 text = caption,
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFF5C5870),
+                color = Color(0xFF667085),
             )
         }
         Text(
@@ -222,7 +222,7 @@ private fun FamilyRow(
         shape = RoundedCornerShape(22.dp),
         color = Color.White,
         shadowElevation = 0.dp,
-        border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
+        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
     ) {
         Row(
             modifier = Modifier
@@ -259,7 +259,7 @@ private fun FamilyRow(
                 Text(
                     text = family.subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF666373),
+                    color = Color(0xFF667085),
                 )
             }
             IconButton(onClick = onTogglePin) {
@@ -284,7 +284,7 @@ private fun FamiliesFilterPill(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(10.dp),
-        color = if (selected) Color(0xFF1565C0) else MaterialTheme.colorScheme.surface,
+        color = if (selected) Color(0xFF1565C0) else Color.White,
         border = if (selected) {
             null
         } else {
@@ -306,13 +306,13 @@ private fun EmptyFamiliesState(message: String) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
+        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
     ) {
         Text(
             text = message,
             modifier = Modifier.padding(horizontal = 18.dp, vertical = 22.dp),
             style = MaterialTheme.typography.bodyMedium,
-            color = Color(0xFF666373),
+            color = Color(0xFF667085),
         )
     }
 }
@@ -326,7 +326,7 @@ private fun LoadMoreFamiliesButton(onClick: () -> Unit) {
         Surface(
             shape = RoundedCornerShape(999.dp),
             color = Color.Transparent,
-            border = BorderStroke(1.dp, Color(0xFFD6D3DF)),
+            border = BorderStroke(1.dp, Color(0xFFCBD5E1)),
             modifier = Modifier.clickable(onClick = onClick),
         ) {
             Text(

@@ -43,7 +43,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:text="4 members"
-        android:textColor="#666373"
+        android:textColor="#667085"
         android:maxLines="1"
         android:ellipsize="end"
         android:textSize="14sp"

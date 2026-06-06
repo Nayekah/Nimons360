@@ -39,6 +39,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -50,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -83,6 +85,7 @@ fun FamilyDetailScreen(
     joinDialogVisible: Boolean,
     leaveDialogVisible: Boolean,
     joinFamilyCodeInput: String,
+    joinFamilyCodeError: String?,
     onJoinFamilyCodeChanged: (String) -> Unit,
     onOpenJoinDialog: () -> Unit,
     onDismissJoinDialog: () -> Unit,
@@ -100,9 +103,11 @@ fun FamilyDetailScreen(
     var qrBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var manualMessageSheetVisible by rememberSaveable { mutableStateOf(false) }
     var manualMessage by rememberSaveable { mutableStateOf("") }
+    var manualMessageError by rememberSaveable { mutableStateOf<String?>(null) }
     var greetingMemberId by rememberSaveable { mutableStateOf<Int?>(null) }
     var greetingMemberName by rememberSaveable { mutableStateOf("") }
     var greetingMessage by rememberSaveable { mutableStateOf(defaultGreetingMessage()) }
+    var greetingMessageError by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val contentHorizontalPadding = if (isLandscape) 12.dp else 20.dp
 
@@ -113,6 +118,7 @@ fun FamilyDetailScreen(
             value = joinFamilyCodeInput,
             onValueChange = onJoinFamilyCodeChanged,
             label = "Family Code",
+            errorMessage = joinFamilyCodeError,
             confirmLabel = "Join family",
             onConfirm = onJoinFamily,
             onDismiss = onDismissJoinDialog,
@@ -159,24 +165,49 @@ fun FamilyDetailScreen(
     }
 
     if (manualMessageSheetVisible) {
-        ModalBottomSheet(onDismissRequest = { manualMessageSheetVisible = false }) {
+        ModalBottomSheet(
+            onDismissRequest = { manualMessageSheetVisible = false },
+            containerColor = Color.White,
+            contentColor = Color(0xFF172033),
+            dragHandle = null,
+        ) {
             Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
                 Text("Send family broadcast", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedTextField(
                     value = manualMessage,
-                    onValueChange = { manualMessage = it.take(200) },
+                    onValueChange = {
+                        manualMessage = it.take(200)
+                        manualMessageError = null
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Message") },
+                    isError = manualMessageError != null,
                     minLines = 3,
+                    colors = whiteTextFieldColors(),
                 )
+                if (manualMessageError != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = manualMessageError.orEmpty(),
+                        color = Color(0xFFD32F2F),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(
                         onClick = {
-                            onSendFamilyBroadcast(manualMessage)
-                            manualMessageSheetVisible = false
-                            manualMessage = ""
+                            val trimmed = manualMessage.trim()
+                            if (trimmed.length !in 3..200) {
+                                manualMessageError = "Message must be 3 to 200 characters."
+                            } else {
+                                onSendFamilyBroadcast(trimmed)
+                                manualMessageSheetVisible = false
+                                manualMessage = ""
+                                manualMessageError = null
+                            }
                         },
                         modifier = Modifier.weight(1f),
                     ) {
@@ -195,11 +226,16 @@ fun FamilyDetailScreen(
     }
 
     if (greetingMemberId != null) {
-        ModalBottomSheet(onDismissRequest = { greetingMemberId = null }) {
+        ModalBottomSheet(
+            onDismissRequest = { greetingMemberId = null },
+            containerColor = Color.White,
+            contentColor = Color(0xFF172033),
+            dragHandle = null,
+        ) {
             Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
                 Text("Send greeting", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                 Spacer(modifier = Modifier.height(6.dp))
-                Text("Send a quick message to $greetingMemberName.", color = Color(0xFF5C5870))
+                Text("Send a quick message to $greetingMemberName.", color = Color(0xFF667085))
                 Spacer(modifier = Modifier.height(12.dp))
                 listOf(
                     "Good Morning, ${firstNameOf(greetingMemberName)}!",
@@ -216,18 +252,38 @@ fun FamilyDetailScreen(
                 }
                 OutlinedTextField(
                     value = greetingMessage,
-                    onValueChange = { greetingMessage = it.take(200) },
+                    onValueChange = {
+                        greetingMessage = it.take(200)
+                        greetingMessageError = null
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Greeting message") },
+                    isError = greetingMessageError != null,
                     minLines = 2,
+                    colors = whiteTextFieldColors(),
                 )
+                if (greetingMessageError != null) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = greetingMessageError.orEmpty(),
+                        color = Color(0xFFD32F2F),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                }
                 Spacer(modifier = Modifier.height(14.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button(
                         onClick = {
-                            greetingMemberId?.let { onSendGreetingToMember(it, greetingMessage) }
-                            greetingMemberId = null
-                            greetingMessage = defaultGreetingMessage(greetingMemberName)
+                            val trimmed = greetingMessage.trim()
+                            if (trimmed.length !in 3..200) {
+                                greetingMessageError = "Greeting must be 3 to 200 characters."
+                            } else {
+                                greetingMemberId?.let { onSendGreetingToMember(it, trimmed) }
+                                greetingMemberId = null
+                                greetingMessage = defaultGreetingMessage(greetingMemberName)
+                                greetingMessageError = null
+                            }
                         },
                         modifier = Modifier.weight(1f),
                     ) {
@@ -248,14 +304,14 @@ fun FamilyDetailScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF4F3F8))
+            .background(Color(0xFFF6F9FC))
             .verticalScroll(rememberScrollState())
             .padding(bottom = 20.dp)
             .navigationBarsPadding(),
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = Color(0xFFF8F7FA),
+            color = Color(0xFFF6F9FC),
         ) {
             Row(
                 modifier = Modifier
@@ -350,7 +406,7 @@ fun FamilyDetailScreen(
                             .heightIn(max = 320.dp),
                         shape = RoundedCornerShape(22.dp),
                         color = Color.White,
-                        border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
+                        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
                     ) {
                         Column(
                             modifier = Modifier.verticalScroll(rememberScrollState())
@@ -366,24 +422,14 @@ fun FamilyDetailScreen(
                                     },
                                 )
                                 if (index != family.members.lastIndex) {
-                                    HorizontalDivider(color = Color(0xFFF0ECF4))
+                                    HorizontalDivider(color = Color(0xFFE2E8F0))
                                 }
                             }
                         }
                     }
                     if (family.isMember) {
                         Spacer(modifier = Modifier.height(18.dp))
-                        OutlinedButton(
-                            onClick = onOpenLeaveDialog,
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            border = BorderStroke(1.dp, Color(0xFFE4C7CC)),
-                        ) {
-                            Text(
-                                text = "Leave this family",
-                                color = Color(0xFFB12B2B),
-                            )
-                        }
+                        LeaveFamilyButton(onClick = onOpenLeaveDialog)
                     }
                 }
             }
@@ -434,7 +480,7 @@ fun FamilyDetailScreen(
                         .heightIn(max = 400.dp),
                     shape = RoundedCornerShape(22.dp),
                     color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
+                    border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
                 ) {
                     Column(
                         modifier = Modifier.verticalScroll(rememberScrollState())
@@ -450,7 +496,7 @@ fun FamilyDetailScreen(
                                 },
                             )
                             if (index != family.members.lastIndex) {
-                                HorizontalDivider(color = Color(0xFFF0ECF4))
+                                HorizontalDivider(color = Color(0xFFE2E8F0))
                             }
                         }
                     }
@@ -458,17 +504,7 @@ fun FamilyDetailScreen(
 
                 if (family.isMember) {
                     Spacer(modifier = Modifier.height(18.dp))
-                    OutlinedButton(
-                        onClick = onOpenLeaveDialog,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, Color(0xFFE4C7CC)),
-                    ) {
-                        Text(
-                            text = "Leave this family",
-                            color = Color(0xFFB12B2B),
-                        )
-                    }
+                    LeaveFamilyButton(onClick = onOpenLeaveDialog)
                 }
             }
         }
@@ -489,7 +525,7 @@ private fun FamilyActionRow(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
+        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
     ) {
         Column(modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)) {
             ActionListItem(
@@ -497,13 +533,13 @@ private fun FamilyActionRow(
                 iconRes = R.drawable.ic_send,
                 onClick = onSendMessageClick,
             )
-            HorizontalDivider(color = Color(0xFFF0ECF4), modifier = Modifier.padding(horizontal = 14.dp))
+            HorizontalDivider(color = Color(0xFFE2E8F0), modifier = Modifier.padding(horizontal = 14.dp))
             ActionListItem(
                 label = "Share Link",
                 iconRes = R.drawable.ic_share,
                 onClick = onShareFamilyLink,
             )
-            HorizontalDivider(color = Color(0xFFF0ECF4), modifier = Modifier.padding(horizontal = 14.dp))
+            HorizontalDivider(color = Color(0xFFE2E8F0), modifier = Modifier.padding(horizontal = 14.dp))
             ActionListItem(
                 label = "QR Code",
                 iconRes = R.drawable.ic_qrcode,
@@ -542,9 +578,55 @@ private fun ActionListItem(
         Icon(
             painter = painterResource(R.drawable.ic_chevron_right),
             contentDescription = null,
-            tint = Color(0xFFB0ADBB),
+            tint = Color(0xFF98A2B3),
             modifier = Modifier.size(20.dp),
         )
+    }
+}
+
+@Composable
+private fun LeaveFamilyButton(onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(18.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFF1B8B8)),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = painterResource(R.drawable.ic_delete_trash),
+                contentDescription = null,
+                tint = Color(0xFFD94A4A),
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(modifier = Modifier.size(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Leave this family",
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFFD94A4A),
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = "You can rejoin later with an invite code.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFF667085),
+                )
+            }
+            Icon(
+                painter = painterResource(R.drawable.ic_chevron_right),
+                contentDescription = null,
+                tint = Color(0xFFD94A4A).copy(alpha = 0.68f),
+                modifier = Modifier.size(20.dp),
+            )
+        }
     }
 }
 
@@ -570,6 +652,9 @@ private fun QrCodeSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Color.White,
+        contentColor = Color(0xFF172033),
+        dragHandle = null,
     ) {
         Column(
             modifier = Modifier
@@ -615,6 +700,18 @@ private fun QrCodeSheet(
 }
 
 @Composable
+private fun whiteTextFieldColors() = TextFieldDefaults.colors(
+    focusedContainerColor = Color.White,
+    unfocusedContainerColor = Color.White,
+    disabledContainerColor = Color.White,
+    errorContainerColor = Color.White,
+    focusedIndicatorColor = Color(0xFF1565C0),
+    unfocusedIndicatorColor = Color(0xFFCBD5E1),
+    focusedLabelColor = Color(0xFF1565C0),
+    unfocusedLabelColor = Color(0xFF667085),
+)
+
+@Composable
 private fun FamilyInfoPanel(
     family: FamilyDetailDto,
     onOpenJoinDialog: () -> Unit,
@@ -626,7 +723,7 @@ private fun FamilyInfoPanel(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(22.dp),
         color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFE5E1EC)),
+        border = BorderStroke(1.dp, Color(0xFFE2E8F0)),
     ) {
         if (family.isMember && !family.familyCode.isNullOrBlank()) {
             val familyCode = family.familyCode
@@ -641,7 +738,7 @@ private fun FamilyInfoPanel(
                     Text(
                         text = "Invite Code",
                         style = MaterialTheme.typography.labelMedium,
-                        color = Color(0xFF6A6777),
+                        color = Color(0xFF667085),
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
@@ -680,7 +777,7 @@ private fun FamilyInfoPanel(
                 Text(
                     text = "Ask a member for the 6-character code, then join from here.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = Color(0xFF666373),
+                    color = Color(0xFF667085),
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 Button(
@@ -715,7 +812,7 @@ private fun SectionLabel(
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,
-                color = Color(0xFF5C5870),
+                color = Color(0xFF667085),
             )
         }
     }
@@ -746,7 +843,7 @@ private fun MemberRow(
                 Text(
                     text = member.email,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF666373),
+                    color = Color(0xFF667085),
                 )
             } else {
                 Text(
@@ -759,7 +856,7 @@ private fun MemberRow(
                 Text(
                     text = member.email,
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF666373),
+                    color = Color(0xFF667085),
                     modifier = Modifier.blur(8.dp),
                 )
             }

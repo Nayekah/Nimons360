@@ -58,7 +58,7 @@
                 android:paddingRight="18dp"
                 android:paddingBottom="16dp"
                 android:text="You haven't joined any families yet. Create one or explore new ones below."
-                android:textColor="#666373"
+                android:textColor="#667085"
                 android:textSize="14sp"
                 android:visibility="gone" />
 
@@ -93,7 +93,7 @@
                     android:paddingRight="18dp"
                     android:paddingBottom="18dp"
                     android:text="No families to discover right now. Check back in a bit."
-                    android:textColor="#666373"
+                    android:textColor="#667085"
                     android:textSize="14sp"
                     android:visibility="gone" />
             </LinearLayout>

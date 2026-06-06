@@ -20,6 +20,7 @@ import com.example.nayakaghanasubrata.R
 @Composable
 fun CreateFamilyScreen(
     familyName: String,
+    familyNameError: String?,
     iconOptions: List<FamilyIconOption>,
     selectedIconId: Int,
     onFamilyNameChanged: (String) -> Unit,
@@ -66,6 +67,7 @@ fun CreateFamilyScreen(
             bindCreateFamilyXml(
                 root = root,
                 familyName = familyName,
+                familyNameError = familyNameError,
                 selectedIconImage = selectedIconImage,
                 iconGrid = iconGrid,
                 selectedIconId = selectedIconId,
@@ -78,6 +80,7 @@ fun CreateFamilyScreen(
             bindCreateFamilyXml(
                 root = root,
                 familyName = familyName,
+                familyNameError = familyNameError,
                 selectedIconImage = root.findViewById(R.id.ivSelectedFamilyIcon),
                 iconGrid = root.findViewById(R.id.gridFamilyIcons),
                 selectedIconId = selectedIconId,
@@ -123,12 +126,14 @@ private fun populateIconGrid(
 private fun bindCreateFamilyXml(
     root: View,
     familyName: String,
+    familyNameError: String?,
     selectedIconImage: ImageView,
     iconGrid: GridLayout,
     selectedIconId: Int,
     createButton: Button,
 ) {
     val nameInput = root.findViewById<EditText>(R.id.etFamilyName)
+    val nameErrorText = root.findViewById<TextView>(R.id.tvFamilyNameError)
     if (nameInput.text.toString() != familyName) {
         nameInput.setTag(R.id.tag_skip_text_watcher, true)
         nameInput.setText(familyName)
@@ -138,6 +143,11 @@ private fun bindCreateFamilyXml(
 
     createButton.isEnabled = familyName.isNotBlank()
     createButton.alpha = if (familyName.isNotBlank()) 1f else 0.65f
+    nameInput.setBackgroundResource(
+        if (familyNameError.isNullOrBlank()) R.drawable.bg_family_name_input else R.drawable.bg_family_name_input_error,
+    )
+    nameErrorText.visibility = if (familyNameError.isNullOrBlank()) View.GONE else View.VISIBLE
+    nameErrorText.text = familyNameError.orEmpty()
 
     val selectedIcon = FamilyIconCatalog.fromId(selectedIconId)
     selectedIconImage.setImageResource(selectedIcon.drawableResId)

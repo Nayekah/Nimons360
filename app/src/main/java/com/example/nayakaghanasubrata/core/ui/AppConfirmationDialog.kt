@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
@@ -78,6 +79,7 @@ fun AppInputDialog(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
+    errorMessage: String? = null,
     confirmLabel: String,
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
@@ -97,7 +99,19 @@ fun AppInputDialog(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
+                isError = errorMessage != null,
+                colors = whiteTextFieldColors(),
             )
+            if (errorMessage != null) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = errorMessage,
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = Color(0xFFD32F2F),
+                    fontWeight = FontWeight.Bold,
+                )
+            }
         },
     ) {
         OutlinedButton(
@@ -183,7 +197,7 @@ private fun AppDialogScaffold(
             Surface(
                 modifier = Modifier.fillMaxWidth(0.92f),
                 shape = RoundedCornerShape(28.dp),
-                color = MaterialTheme.colorScheme.surface,
+                color = Color.White,
                 tonalElevation = 8.dp,
                 shadowElevation = 18.dp,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.10f)),
@@ -237,3 +251,15 @@ private fun AppDialogScaffold(
         }
     }
 }
+
+@Composable
+private fun whiteTextFieldColors() = TextFieldDefaults.colors(
+    focusedContainerColor = Color.White,
+    unfocusedContainerColor = Color.White,
+    disabledContainerColor = Color.White,
+    errorContainerColor = Color.White,
+    focusedIndicatorColor = Color(0xFF1565C0),
+    unfocusedIndicatorColor = Color(0xFFCBD5E1),
+    focusedLabelColor = Color(0xFF1565C0),
+    unfocusedLabelColor = Color(0xFF667085),
+)
