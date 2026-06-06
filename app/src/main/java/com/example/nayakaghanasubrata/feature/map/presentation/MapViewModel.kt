@@ -19,6 +19,7 @@ import com.example.nayakaghanasubrata.core.websocket.WebSocketManager
 import com.example.nayakaghanasubrata.core.websocket.WsUpdatePresencePayload
 import com.example.nayakaghanasubrata.feature.family.data.FamilyRepository
 import com.example.nayakaghanasubrata.feature.map.data.local.FavoriteLocationRepository
+import com.example.nayakaghanasubrata.feature.profile.data.ProfilePreferences
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +40,7 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
     private val wsManager = WebSocketManager.getInstance()
     private val familyRepository = FamilyRepository(sessionManager)
     private val favoriteLocationRepository = FavoriteLocationRepository(context)
+    private val profilePreferences = ProfilePreferences(context)
 
     private val _uiState = MutableStateFlow(MapUiState())
     val uiState: StateFlow<MapUiState> = _uiState.asStateFlow()
@@ -185,6 +187,11 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
                     continue
                 }
 
+                if (!profilePreferences.isShareLocationEnabled()) {
+                    delay(PRESENCE_INTERVAL_MS)
+                    continue
+                }
+
                 if (ensureWebSocketConnected()) {
                     val payload = WsUpdatePresencePayload(
                         name = currentUserName.ifBlank { "Me" },
@@ -299,6 +306,7 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
                     batteryLevel = payload.batteryLevel,
                     isCharging = payload.isCharging,
                     internetStatus = payload.internetStatus,
+                    profileImageUrl = payload.profileImageUrl,
                     lastUpdatedMs = System.currentTimeMillis()
                 )
                 _uiState.update { state ->

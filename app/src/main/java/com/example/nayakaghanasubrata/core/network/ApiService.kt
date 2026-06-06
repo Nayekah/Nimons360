@@ -2,9 +2,12 @@ package com.example.nayakaghanasubrata.core.network
 
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.Part
 import retrofit2.http.Path
+import okhttp3.MultipartBody
 
 interface ApiService {
     @POST("/api/login")
@@ -15,6 +18,10 @@ interface ApiService {
 
     @PATCH("/api/me")
     suspend fun updateMe(@Body request: UpdateMeRequest): ApiEnvelope<UserDto>
+
+    @Multipart
+    @POST("/api/me/photo")
+    suspend fun uploadProfilePhoto(@Part photo: MultipartBody.Part): ApiEnvelope<UserDto>
 
     @POST("/api/families")
     suspend fun createFamily(@Body request: CreateFamilyRequest): ApiEnvelope<FamilyDetailDto>

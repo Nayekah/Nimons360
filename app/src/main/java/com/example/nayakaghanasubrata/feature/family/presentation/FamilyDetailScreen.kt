@@ -1,6 +1,9 @@
 package com.example.nayakaghanasubrata.feature.family.presentation
 
 import android.widget.Toast
+import android.graphics.BitmapFactory
+import android.view.View
+import android.widget.ImageView
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -41,11 +44,13 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.example.nayakaghanasubrata.R
 import com.example.nayakaghanasubrata.core.network.FamilyDetailDto
 import com.example.nayakaghanasubrata.core.network.FamilyMemberDto
 import com.example.nayakaghanasubrata.core.ui.AppConfirmationDialog
 import com.example.nayakaghanasubrata.core.ui.AppInputDialog
+import java.net.URL
 
 @Composable
 fun FamilyDetailScreen(
@@ -312,19 +317,7 @@ private fun MemberRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Surface(
-            color = if (revealDetails) Color(0xFFEAF1FB) else Color(0xFFE9E6F0),
-            shape = CircleShape,
-            modifier = Modifier.size(42.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Text(
-                    text = member.fullName.firstOrNull()?.uppercaseChar()?.toString() ?: "?",
-                    color = Color(0xFF4F678A),
-                    fontWeight = FontWeight.SemiBold,
-                )
-            }
-        }
+        MemberAvatar(member = member, revealDetails = revealDetails)
         Column(modifier = Modifier.weight(1f)) {
             if (revealDetails) {
                 Text(
@@ -354,5 +347,73 @@ private fun MemberRow(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun MemberAvatar(
+    member: FamilyMemberDto,
+    revealDetails: Boolean,
+) {
+    val imageUrl = member.profileImageUrl?.trim().orEmpty()
+    if (imageUrl.isNotBlank()) {
+        AndroidView(
+            factory = { context ->
+                ImageView(context).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    contentDescription = "${member.fullName} profile photo"
+                }
+            },
+            update = { imageView ->
+                imageView.loadRemoteProfileImage(imageUrl)
+            },
+            modifier = Modifier.size(42.dp),
+        )
+    } else {
+        Surface(
+            color = if (revealDetails) Color(0xFFEAF1FB) else Color(0xFFE9E6F0),
+            shape = CircleShape,
+            modifier = Modifier.size(42.dp),
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Text(
+                    text = member.fullName.firstOrNull()?.uppercaseChar()?.toString() ?: "?",
+                    color = Color(0xFF4F678A),
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+        }
+    }
+}
+
+private fun ImageView.loadRemoteProfileImage(rawUrl: String) {
+    val resolvedUrl = rawUrl.toAbsoluteImageUrl()
+    if (tag == resolvedUrl) return
+    tag = resolvedUrl
+    visibility = View.VISIBLE
+    setImageDrawable(null)
+    Thread {
+        val bitmap = runCatching {
+            val connection = URL(resolvedUrl).openConnection().apply {
+                connectTimeout = 5_000
+                readTimeout = 5_000
+            }
+            connection.getInputStream().use { input ->
+                BitmapFactory.decodeStream(input)
+            }
+        }.getOrNull()
+        post {
+            if (tag == resolvedUrl && bitmap != null) {
+                setImageBitmap(bitmap)
+            }
+        }
+    }.start()
+}
+
+private fun String.toAbsoluteImageUrl(): String {
+    return if (startsWith("http://") || startsWith("https://")) {
+        this
+    } else {
+        "https://mad.labpro.hmif.dev${if (startsWith("/")) this else "/$this"}"
     }
 }

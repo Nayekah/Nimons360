@@ -1,6 +1,8 @@
 package com.example.nayakaghanasubrata.app
 
 import android.content.res.Configuration
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -87,6 +89,12 @@ fun Nimons360NGSApp(
     val uiState by appViewModel.uiState.collectAsState()
     val familyUiState by familyViewModel.uiState.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val galleryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        uri?.let(appViewModel::uploadProfilePhotoFromUri)
+    }
+    val cameraLauncher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()) { bitmap ->
+        bitmap?.let(appViewModel::uploadProfilePhotoFromBitmap)
+    }
 
     LaunchedEffect(uiState.feedbackMessage) {
         val message = uiState.feedbackMessage
@@ -193,6 +201,22 @@ fun Nimons360NGSApp(
                         onEditNameInputChanged = appViewModel::onEditNameInputChanged,
                         onDismiss = appViewModel::closeEditNameSheet,
                         onSave = appViewModel::saveName,
+                    )
+                }
+            }
+
+            if (uiState.profilePhotoSheetVisible) {
+                ModalBottomSheet(onDismissRequest = appViewModel::closeProfilePhotoSheet) {
+                    ProfilePhotoSheet(
+                        onPickFromGallery = {
+                            appViewModel.closeProfilePhotoSheet()
+                            galleryLauncher.launch("image/*")
+                        },
+                        onTakePhoto = {
+                            appViewModel.closeProfilePhotoSheet()
+                            cameraLauncher.launch(null)
+                        },
+                        onDismiss = appViewModel::closeProfilePhotoSheet,
                     )
                 }
             }
@@ -337,7 +361,13 @@ private fun MainAppScreen(
                     AppScreen.PROFILE -> ProfileScreen(
                         name = uiState.user?.fullName.orEmpty(),
                         email = uiState.user?.email.orEmpty(),
+                        profileImageUrl = uiState.user?.profileImageUrl,
+                        notificationsEnabled = uiState.notificationsEnabled,
+                        shareLocationEnabled = uiState.shareLocationEnabled,
                         onEditClick = appViewModel::openEditNameSheet,
+                        onEditPhotoClick = appViewModel::openProfilePhotoSheet,
+                        onNotificationsChanged = appViewModel::setNotificationsEnabled,
+                        onShareLocationChanged = appViewModel::setShareLocationEnabled,
                         onSignOutClick = appViewModel::requestSignOut,
                     )
                     AppScreen.CREATE_FAMILY -> CreateFamilyScreen(
@@ -431,6 +461,70 @@ private fun EditNameSheet(
                 shape = RoundedCornerShape(28.dp),
                 colors = ButtonDefaults.buttonColors( containerColor = Color(0xFF1565C0) )
             ) { Text("Save") }
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+    }
+}
+
+@Composable
+private fun ProfilePhotoSheet(
+    onPickFromGallery: () -> Unit,
+    onTakePhoto: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 10.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .size(width = 46.dp, height = 4.dp)
+                .background(Color(0xFFC7C5D1), RoundedCornerShape(50)),
+        )
+        Spacer(modifier = Modifier.height(18.dp))
+        Text(
+            text = "Profile Photo",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            color = Color(0xFF191822),
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Button(
+            onClick = onTakePhoto,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp),
+            shape = RoundedCornerShape(16.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF1565C0)),
+        ) {
+            Text("Take Photo")
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        OutlinedButton(
+            onClick = onPickFromGallery,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp),
+            shape = RoundedCornerShape(16.dp),
+        ) {
+            Text("Choose From Gallery")
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        OutlinedButton(
+            onClick = onDismiss,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp),
+            shape = RoundedCornerShape(16.dp),
+            border = null,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Color(0xFFFFFBFE),
+                contentColor = Color(0xFF49454F),
+            ),
+        ) {
+            Text("Cancel")
         }
         Spacer(modifier = Modifier.height(10.dp))
     }
