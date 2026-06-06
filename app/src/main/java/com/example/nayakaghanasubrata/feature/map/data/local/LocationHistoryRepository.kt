@@ -1,7 +1,6 @@
 package com.example.nayakaghanasubrata.feature.map.data.local
 
 import android.content.Context
-import android.location.Location
 import com.example.nayakaghanasubrata.feature.family.data.local.FamilyLocalDatabase
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -21,16 +20,8 @@ class LocationHistoryRepository(context: Context) {
         withContext(Dispatchers.IO) {
             val recent = dao.getRecent(1).firstOrNull()
             if (recent != null) {
-                val distance = FloatArray(1)
-                Location.distanceBetween(
-                    recent.latitude,
-                    recent.longitude,
-                    latitude,
-                    longitude,
-                    distance,
-                )
                 val withinThirtySeconds = recordedAtMillis - recent.recordedAtMillis < 30_000L
-                if (withinThirtySeconds && distance.firstOrNull() ?: 0f < 10f) {
+                if (withinThirtySeconds) {
                     return@withContext
                 }
             }
