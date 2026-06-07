@@ -21,13 +21,19 @@ data class FamilyChip(
     val name: String
 )
 
-data class FavoriteLocation(
+data class MarkedLocation(
     val id: Long,
-    val criteria: String,
     val name: String,
     val description: String,
     val latitude: Double,
     val longitude: Double,
+    val createdAt: Long,
+)
+
+data class LocationPhoto(
+    val id: Long,
+    val locationId: Long,
+    val filePath: String,
 )
 
 data class MapUiState(
@@ -43,7 +49,7 @@ data class MapUiState(
     val memberMarkers: Map<Int, MemberMarker> = emptyMap(),
     val memberFamilyIds: Map<Int, Set<Int>> = emptyMap(),
     val familyChips: List<FamilyChip> = listOf(FamilyChip(0, "All Families")),
-    val favoriteLocations: List<FavoriteLocation> = emptyList(),
+    val markedLocations: List<MarkedLocation> = emptyList(),
     val selectedFamilyId: Int = 0,
     val selectedMarker: MemberMarker? = null,
     val errorMessage: String? = null

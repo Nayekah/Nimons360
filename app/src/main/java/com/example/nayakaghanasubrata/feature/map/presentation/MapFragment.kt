@@ -2,12 +2,18 @@ package com.example.nayakaghanasubrata.feature.map.presentation
 
 import android.animation.ValueAnimator
 import android.Manifest
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration as AndroidConfiguration
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.PointF
 import android.location.Geocoder
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -22,10 +28,13 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewConfiguration
+import android.view.Gravity
 import android.view.inputmethod.EditorInfo
 import android.view.animation.AnimationUtils
 import android.view.animation.LinearInterpolator
 import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -34,7 +43,9 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.content.res.AppCompatResources
+import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.Lifecycle
@@ -53,14 +64,14 @@ import com.google.android.gms.location.Priority
 import com.google.android.material.chip.Chip
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.gms.tasks.CancellationTokenSource
-import com.google.android.material.textfield.MaterialAutoCompleteTextView
+import com.google.android.material.bottomsheet.BottomSheetBehavior
+import com.google.android.material.bottomsheet.BottomSheetDialog
+import com.google.android.material.card.MaterialCardView
 import com.google.android.material.textfield.TextInputLayout
 import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -74,6 +85,7 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.infowindow.InfoWindow
+import java.io.File
 import java.util.Locale
 import java.net.URL
 import java.util.concurrent.TimeUnit
@@ -95,9 +107,12 @@ class MapFragment : Fragment() {
     private var searchSuggestJob: Job? = null
 
     private val memberMarkerMap = mutableMapOf<Int, MemberMarkerOverlay>()
-    private val favoriteMarkerMap = mutableMapOf<Long, Marker>()
+    private val markedLocationMarkerMap = mutableMapOf<Long, Marker>()
     private var selfMarkerOverlay: MemberMarkerOverlay? = null
     private var searchResultOverlay: Marker? = null
+    private var currentPhotoUri: Uri? = null
+    private var currentPhotoPath: String? = null
+    private var activePhotoContainer: LinearLayout? = null
     private lateinit var preferencesRepository: AppPreferencesRepository
     private lateinit var searchSuggestionAdapter: ArrayAdapter<String>
     private var searchSuggestions: List<SearchSuggestion> = emptyList()
@@ -126,15 +141,14 @@ class MapFragment : Fragment() {
         private const val NOMINATIM_SEARCH_URL = "https://nominatim.openstreetmap.org/search"
         private const val LONG_PRESS_DURATION_MS = 2000L
         private const val LONG_PRESS_PROGRESS_DELAY_MS = 450L
-        private const val MAX_FAVORITE_NAME_LENGTH = 30
-        private const val MAX_FAVORITE_DESCRIPTION_LENGTH = 50
-        private const val MAX_FAVORITE_LOCATIONS = 7
+        private const val MAX_MARKED_NAME_LENGTH = 60
+        private const val MAX_MARKED_DESCRIPTION_LENGTH = 240
         private const val RECENTER_MIN_ZOOM_LEVEL = 18.0
     }
 
     private sealed class SearchSuggestion {
         data class Member(val marker: MemberMarker) : SearchSuggestion()
-        data class Favorite(val favorite: FavoriteLocation) : SearchSuggestion()
+        data class Marked(val location: MarkedLocation) : SearchSuggestion()
         data class Recent(val query: String) : SearchSuggestion()
         data class Place(
             val title: String,
@@ -190,14 +204,27 @@ class MapFragment : Fragment() {
         ),
     )
 
-    private val favoriteCategoryOptions = listOf(
-        "Rumah",
-        "Sekolah",
-        "Tempat kerja",
-        "Kampus",
-        "Tempat ibadah",
-        "Tempat favorit",
-    )
+    private val pickImages = registerForActivityResult(ActivityResultContracts.GetMultipleContents()) { uris ->
+        val name = viewModel.draftName.ifBlank { "marked_location" }
+        uris.forEach { uri ->
+            runCatching { copyUriToInternalStorage(requireContext(), uri, name) }
+                .onSuccess { path -> viewModel.draftPhotoPaths.add(path) }
+                .onFailure { Toast.makeText(requireContext(), "Gagal menyalin foto.", Toast.LENGTH_SHORT).show() }
+        }
+        renderDraftPhotos(activePhotoContainer)
+    }
+
+    private val takePicture = registerForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+        val path = currentPhotoPath
+        if (success && path != null) {
+            viewModel.draftPhotoPaths.add(path)
+            renderDraftPhotos(activePhotoContainer)
+        } else if (path != null) {
+            File(path).delete()
+        }
+        currentPhotoUri = null
+        currentPhotoPath = null
+    }
 
     private val locationPermLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -262,9 +289,10 @@ class MapFragment : Fragment() {
         cancelPendingLongPress()
         binding.mapView.overlays.clear()
         memberMarkerMap.clear()
-        favoriteMarkerMap.clear()
+        markedLocationMarkerMap.clear()
         selfMarkerOverlay = null
         searchResultOverlay = null
+        activePhotoContainer = null
         hasCenteredOnUser = false
         super.onDestroyView()
         _binding = null
@@ -328,14 +356,20 @@ class MapFragment : Fragment() {
             viewModel.onDismissMarkerInfo()
         }
 
+        binding.root.findViewById<View>(R.id.userInfoScroll)?.setOnTouchListener { view, event ->
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN,
+                MotionEvent.ACTION_MOVE -> view.parent.requestDisallowInterceptTouchEvent(true)
+                MotionEvent.ACTION_UP,
+                MotionEvent.ACTION_CANCEL -> view.parent.requestDisallowInterceptTouchEvent(false)
+            }
+            false
+        }
+
         binding.btnSendGreeting.setOnClickListener {
             val marker = viewModel.uiState.value.selectedMarker ?: return@setOnClickListener
             val message = defaultGreetingFor(marker.fullName)
             viewModel.sendGreetingToSelectedMarker(message)
-        }
-
-        binding.btnBookmarkLocations.setOnClickListener {
-            showFavoriteLocationsDialog()
         }
 
         binding.btnZoomIn.setOnClickListener {
@@ -358,6 +392,10 @@ class MapFragment : Fragment() {
             }
             dismissMapTransientUi()
             recenterToCurrentLocation(state)
+        }
+
+        binding.btnShareStory.setOnClickListener {
+            shareToInstagramStory(requireContext(), captureMapView(binding.mapView))
         }
 
         binding.searchBar.setOnEditorActionListener { _, actionId, event ->
@@ -386,17 +424,9 @@ class MapFragment : Fragment() {
                     pendingLongPress = Runnable {
                         stopLongPressProgress()
                         val mapView = _binding?.mapView ?: return@Runnable
-                        if (viewModel.uiState.value.favoriteLocations.size >= MAX_FAVORITE_LOCATIONS) {
-                            Toast.makeText(
-                                requireContext(),
-                                "Maksimum favorite location adalah $MAX_FAVORITE_LOCATIONS tempat. Hapus salah satu bookmark terlebih dahulu.",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            return@Runnable
-                        }
                         val geo = mapView.projection.fromPixels(x.roundToInt(), y.roundToInt())
                         mapView.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-                        showAddFavoriteDialog(GeoPoint(geo.latitude, geo.longitude))
+                        showMarkLocationSheet(GeoPoint(geo.latitude, geo.longitude))
                     }.also { longPressHandler.postDelayed(it, LONG_PRESS_DURATION_MS) }
                 }
 
@@ -555,7 +585,7 @@ class MapFragment : Fragment() {
             upsertMarker(mapView, member)
         }
 
-        updateFavoriteLocationMarkers(state, mapView)
+        updateMarkedLocationMarkers(state, mapView)
         updateCurrentUserMarker(state, mapView)
         mapView.invalidate()
     }
@@ -565,33 +595,36 @@ class MapFragment : Fragment() {
         return state.memberFamilyIds[marker.userId]?.contains(state.selectedFamilyId) == true
     }
 
-    private fun updateFavoriteLocationMarkers(state: MapUiState, mapView: MapView) {
+    private fun updateMarkedLocationMarkers(state: MapUiState, mapView: MapView) {
         val overlays = mapView.overlays
-        val visibleIds = state.favoriteLocations.map { it.id }.toSet()
-        val toRemove = favoriteMarkerMap.keys - visibleIds
+        val visibleIds = state.markedLocations.map { it.id }.toSet()
+        val toRemove = markedLocationMarkerMap.keys - visibleIds
 
         toRemove.forEach { id ->
-            favoriteMarkerMap[id]?.let { overlays.remove(it) }
-            favoriteMarkerMap.remove(id)
+            markedLocationMarkerMap[id]?.let { overlays.remove(it) }
+            markedLocationMarkerMap.remove(id)
         }
 
-        state.favoriteLocations.forEach { favorite ->
-            favoriteMarkerMap[favorite.id]?.let { overlays.remove(it) }
+        state.markedLocations.forEach { location ->
+            markedLocationMarkerMap[location.id]?.let { overlays.remove(it) }
             val marker = Marker(mapView).apply {
-                position = GeoPoint(favorite.latitude, favorite.longitude)
+                position = GeoPoint(location.latitude, location.longitude)
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                title = favorite.name
-                snippet = buildFavoriteSubtitle(favorite)
-                icon = buildFavoriteMarkerIcon()
-                infoWindow = buildFavoriteInfoWindow(mapView)
+                title = location.name
+                snippet = location.description
+                icon = buildMarkedLocationMarkerIcon()
+                relatedObject = location.id
                 setOnMarkerClickListener { clickedMarker, _ ->
                     dismissMapTransientUi()
-                    clickedMarker.showInfoWindow()
+                    val id = clickedMarker.relatedObject as? Long ?: location.id
+                    viewModel.uiState.value.markedLocations.firstOrNull { it.id == id }?.let { markedLocation ->
+                        showMarkedLocationDetailSheet(markedLocation)
+                    }
                     true
                 }
             }
             overlays.add(marker)
-            favoriteMarkerMap[favorite.id] = marker
+            markedLocationMarkerMap[location.id] = marker
         }
     }
 
@@ -725,6 +758,38 @@ class MapFragment : Fragment() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
+    private fun applyLandscapeSheetLayout(sheet: BottomSheetDialog, sheetView: View) {
+        if (resources.configuration.orientation != AndroidConfiguration.ORIENTATION_LANDSCAPE) return
+
+        val bottomSheet = sheet.findViewById<FrameLayout>(com.google.android.material.R.id.design_bottom_sheet)
+            ?: return
+        val metrics = resources.displayMetrics
+        val sheetWidth = minOf(dp(420), metrics.widthPixels - dp(32))
+        val sheetHeight = metrics.heightPixels - dp(24)
+
+        sheetView.layoutParams = FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT,
+        )
+
+        bottomSheet.setBackgroundColor(Color.TRANSPARENT)
+        bottomSheet.layoutParams = bottomSheet.layoutParams.apply {
+            width = sheetWidth
+            height = sheetHeight
+            if (this is CoordinatorLayout.LayoutParams) {
+                gravity = Gravity.START or Gravity.BOTTOM
+                marginStart = dp(16)
+                bottomMargin = dp(12)
+            }
+        }
+
+        BottomSheetBehavior.from(bottomSheet).apply {
+            skipCollapsed = true
+            peekHeight = sheetHeight
+            state = BottomSheetBehavior.STATE_EXPANDED
+        }
+    }
+
     private fun hideUserInfoCard() {
         val binding = _binding ?: return
         if (binding.userInfoCard.visibility != View.VISIBLE) return
@@ -785,11 +850,11 @@ class MapFragment : Fragment() {
             delay(250L)
             val state = viewModel.uiState.value
 
-            val favoriteSuggestions = state.favoriteLocations
+            val markedSuggestions = state.markedLocations
                 .asSequence()
-                .mapNotNull { favorite ->
-                    scoreFavoriteMatch(query, favorite)?.let { score ->
-                        score to SearchSuggestion.Favorite(favorite)
+                .mapNotNull { location ->
+                    scoreMarkedLocationMatch(query, location)?.let { score ->
+                        score to SearchSuggestion.Marked(location)
                     }
                 }
                 .sortedBy { it.first }
@@ -826,7 +891,7 @@ class MapFragment : Fragment() {
                 .toList()
 
             updateSearchSuggestions(
-                (favoriteSuggestions + memberSuggestions + placeSuggestions + recentSuggestions)
+                (markedSuggestions + memberSuggestions + placeSuggestions + recentSuggestions)
                     .distinctBy { suggestionLabel(it) }
                     .take(8)
             )
@@ -835,14 +900,14 @@ class MapFragment : Fragment() {
 
     private fun buildDefaultSuggestions(state: MapUiState): List<SearchSuggestion> {
         val recentSuggestions = recentQueries.map { SearchSuggestion.Recent(it) }
-        val favoriteSuggestions = state.favoriteLocations
+        val markedSuggestions = state.markedLocations
             .take(3)
-            .map { SearchSuggestion.Favorite(it) }
+            .map { SearchSuggestion.Marked(it) }
         val memberSuggestions = buildSearchableMembers(state, onlyVisible = true)
             .take(4)
             .map { SearchSuggestion.Member(it) }
 
-        return (favoriteSuggestions + recentSuggestions + memberSuggestions)
+        return (markedSuggestions + recentSuggestions + memberSuggestions)
             .distinctBy { suggestionLabel(it) }
             .take(8)
     }
@@ -862,9 +927,9 @@ class MapFragment : Fragment() {
 
     private fun applySuggestion(suggestion: SearchSuggestion) {
         when (suggestion) {
-            is SearchSuggestion.Favorite -> {
-                binding.searchBar.setText(suggestion.favorite.name, false)
-                performMapSearch(suggestion.favorite.name, fromSuggestion = suggestion)
+            is SearchSuggestion.Marked -> {
+                binding.searchBar.setText(suggestion.location.name, false)
+                performMapSearch(suggestion.location.name, fromSuggestion = suggestion)
             }
 
             is SearchSuggestion.Recent -> {
@@ -887,8 +952,8 @@ class MapFragment : Fragment() {
                 "${marker.fullName}$selfTag - ${marker.email}"
             }
 
-            is SearchSuggestion.Favorite -> {
-                "${suggestion.favorite.name} - ${suggestion.favorite.criteria}"
+            is SearchSuggestion.Marked -> {
+                "${suggestion.location.name} - Marked location"
             }
 
             is SearchSuggestion.Recent -> "Recent - ${suggestion.query}"
@@ -904,8 +969,8 @@ class MapFragment : Fragment() {
         searchJob = viewLifecycleOwner.lifecycleScope.launch {
             if (fromSuggestion != null) {
                 when (fromSuggestion) {
-                    is SearchSuggestion.Favorite -> {
-                        focusFavoriteLocation(fromSuggestion.favorite)
+                    is SearchSuggestion.Marked -> {
+                        focusMarkedLocation(fromSuggestion.location)
                         addRecentQuery(query)
                     }
 
@@ -934,9 +999,9 @@ class MapFragment : Fragment() {
             }
 
             val state = viewModel.uiState.value
-            val favoriteMatch = findBestFavoriteMatch(query, state.favoriteLocations)
-            if (favoriteMatch != null) {
-                focusFavoriteLocation(favoriteMatch)
+            val markedMatch = findBestMarkedLocationMatch(query, state.markedLocations)
+            if (markedMatch != null) {
+                focusMarkedLocation(markedMatch)
                 addRecentQuery(query)
                 binding.searchBar.dismissDropDown()
                 return@launch
@@ -1028,26 +1093,25 @@ class MapFragment : Fragment() {
         }
     }
 
-    private fun findBestFavoriteMatch(query: String, favorites: List<FavoriteLocation>): FavoriteLocation? {
-        return favorites
+    private fun findBestMarkedLocationMatch(query: String, locations: List<MarkedLocation>): MarkedLocation? {
+        return locations
             .asSequence()
-            .mapNotNull { favorite -> scoreFavoriteMatch(query, favorite)?.let { score -> score to favorite } }
+            .mapNotNull { location -> scoreMarkedLocationMatch(query, location)?.let { score -> score to location } }
             .sortedBy { it.first }
             .map { it.second }
             .firstOrNull()
     }
 
-    private fun scoreFavoriteMatch(query: String, favorite: FavoriteLocation): Int? {
+    private fun scoreMarkedLocationMatch(query: String, location: MarkedLocation): Int? {
         val normalized = query.trim().lowercase(Locale.ROOT)
         if (normalized.isBlank()) return null
-        val name = favorite.name.lowercase(Locale.ROOT)
-        val criteria = favorite.criteria.lowercase(Locale.ROOT)
-        val description = favorite.description.lowercase(Locale.ROOT)
+        val name = location.name.lowercase(Locale.ROOT)
+        val description = location.description.lowercase(Locale.ROOT)
 
         return when {
-            name == normalized || criteria == normalized -> 0
-            name.startsWith(normalized) || criteria.startsWith(normalized) -> 1
-            name.contains(normalized) || criteria.contains(normalized) -> 2
+            name == normalized -> 0
+            name.startsWith(normalized) -> 1
+            name.contains(normalized) -> 2
             description.contains(normalized) -> 3
             else -> null
         }
@@ -1060,14 +1124,13 @@ class MapFragment : Fragment() {
         binding.mapView.controller.animateTo(GeoPoint(marker.latitude, marker.longitude))
     }
 
-    private fun focusFavoriteLocation(favorite: FavoriteLocation) {
+    private fun focusMarkedLocation(location: MarkedLocation) {
         clearSearchResultOverlay()
         dismissMapTransientUi()
-        val marker = favoriteMarkerMap[favorite.id]
-        val point = GeoPoint(favorite.latitude, favorite.longitude)
+        val point = GeoPoint(location.latitude, location.longitude)
         binding.mapView.controller.setZoom(18.0)
         binding.mapView.controller.animateTo(point)
-        marker?.showInfoWindow()
+        showMarkedLocationDetailSheet(location)
     }
 
     private fun clearSearchResultOverlay() {
@@ -1313,18 +1376,8 @@ class MapFragment : Fragment() {
             .apply()
     }
 
-    private fun buildFavoriteMarkerIcon() =
+    private fun buildMarkedLocationMarkerIcon() =
         AppCompatResources.getDrawable(requireContext(), R.drawable.ic_favorite_pin)?.mutate()
-
-    private fun buildFavoriteInfoWindow(mapView: MapView) = object : InfoWindow(R.layout.view_favorite_marker_info, mapView) {
-        override fun onOpen(item: Any?) {
-            val marker = item as? Marker ?: return
-            mView.findViewById<TextView>(R.id.tvFavoriteInfoTitle)?.text = marker.title.orEmpty()
-            mView.findViewById<TextView>(R.id.tvFavoriteInfoSubtitle)?.text = marker.snippet.orEmpty()
-        }
-
-        override fun onClose() = Unit
-    }
 
     private fun startLongPressProgress(x: Float, y: Float) {
         val bubble = binding.holdProgressBubble
@@ -1360,271 +1413,330 @@ class MapFragment : Fragment() {
         }
     }
 
-    private fun buildFavoriteSubtitle(favorite: FavoriteLocation): String {
-        val parts = listOf(favorite.criteria, favorite.description).filter { it.isNotBlank() }
-        return parts.joinToString(" | ")
-    }
-
-    private fun showFavoriteLocationsDialog() {
-        val initialFavorites = viewModel.uiState.value.favoriteLocations
-        if (initialFavorites.isEmpty()) {
-            Toast.makeText(requireContext(), "Belum ada bookmarked location.", Toast.LENGTH_SHORT).show()
+    private fun showMarkedLocationsDialog() {
+        val locations = viewModel.uiState.value.markedLocations
+        if (locations.isEmpty()) {
+            Toast.makeText(requireContext(), "Belum ada marked location.", Toast.LENGTH_SHORT).show()
             return
         }
 
-        val dialogView = layoutInflater.inflate(R.layout.dialog_bookmarked_locations, null)
-        val filterInput = dialogView.findViewById<MaterialAutoCompleteTextView>(R.id.inputBookmarkFilter)
-        val listView = dialogView.findViewById<ListView>(R.id.listBookmarkedLocations)
-        val emptyState = dialogView.findViewById<TextView>(R.id.tvBookmarkEmptyState)
-
-        val filterOptions = listOf("Semua kategori") + favoriteCategoryOptions
-        filterInput.setAdapter(
-            ArrayAdapter(
-                requireContext(),
-                R.layout.item_favorite_category_option,
-                filterOptions
-            )
-        )
-        filterInput.setSimpleItems(filterOptions.toTypedArray())
-        filterInput.setText(filterOptions.first(), false)
-
-        var allFavorites = initialFavorites.toMutableList()
-        var selectedCategory = filterOptions.first()
-        var favoritesObserverJob: Job? = null
-
-        val adapter = object : ArrayAdapter<FavoriteLocation>(
-            requireContext(),
-            R.layout.item_bookmarked_location,
-            ArrayList<FavoriteLocation>()
-        ) {
+        val listView = ListView(requireContext()).apply {
+            divider = null
+            dividerHeight = dp(8)
+            overScrollMode = View.OVER_SCROLL_IF_CONTENT_SCROLLS
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+        }
+        val adapter = object : ArrayAdapter<MarkedLocation>(requireContext(), android.R.layout.simple_list_item_2, locations) {
             override fun getView(position: Int, convertView: View?, parent: ViewGroup): View {
-                val row = convertView ?: layoutInflater.inflate(R.layout.item_bookmarked_location, parent, false)
+                val row = super.getView(position, convertView, parent)
                 val item = getItem(position) ?: return row
-                row.findViewById<TextView>(R.id.tvBookmarkCategory).text = item.criteria
-                row.findViewById<TextView>(R.id.tvBookmarkName).text = item.name
-                row.findViewById<TextView>(R.id.tvBookmarkDescription).text = item.description
-                row.findViewById<ImageButton>(R.id.btnEditBookmark).setOnClickListener {
-                    showAddFavoriteDialog(
-                        point = GeoPoint(item.latitude, item.longitude),
-                        existingFavorite = item
-                    )
-                }
-                row.findViewById<ImageButton>(R.id.btnDeleteBookmark).setOnClickListener {
-                    val confirmDialog = MaterialAlertDialogBuilder(requireContext())
-                        .setTitle("Hapus bookmark")
-                        .setMessage("Hapus ${item.name} dari bookmarked locations?")
-                        .setNegativeButton("Batal", null)
-                        .setPositiveButton("Hapus") { _, _ ->
-                            allFavorites.removeAll { favorite -> favorite.id == item.id }
-                            viewModel.removeFavoriteLocation(item.id)
-                            renderBookmarkList(
-                                allFavorites = allFavorites,
-                                selectedCategory = selectedCategory,
-                                filterAllLabel = filterOptions.first(),
-                                adapter = this,
-                                listView = listView,
-                                emptyState = emptyState
-                            )
-                        }
-                        .create()
-                    confirmDialog.show()
-                    confirmDialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE)
-                        ?.setTextColor(ContextCompat.getColor(requireContext(), R.color.chip_selected_bg))
-                    confirmDialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
-                        ?.setTextColor(ContextCompat.getColor(requireContext(), R.color.chip_selected_bg))
-                }
+                row.findViewById<TextView>(android.R.id.text1)?.text = item.name
+                row.findViewById<TextView>(android.R.id.text2)?.text = item.description
                 return row
             }
         }
-
         listView.adapter = adapter
-        renderBookmarkList(
-            allFavorites = allFavorites,
-            selectedCategory = selectedCategory,
-            filterAllLabel = filterOptions.first(),
-            adapter = adapter,
-            listView = listView,
-            emptyState = emptyState
-        )
 
         val dialog = MaterialAlertDialogBuilder(requireContext())
-            .setTitle("Bookmarked Locations")
-            .setView(dialogView)
+            .setTitle("Marked Locations")
+            .setView(listView)
             .setNegativeButton("Tutup", null)
             .create()
-
-        dialog.setOnDismissListener {
-            favoritesObserverJob?.cancel()
-        }
-
         listView.setOnItemClickListener { _, _, position, _ ->
-            adapter.getItem(position)?.let {
-                focusFavoriteLocation(it)
+            adapter.getItem(position)?.let { location ->
+                focusMarkedLocation(location)
                 dialog.dismiss()
             }
         }
-
-        filterInput.setOnItemClickListener { _, _, position, _ ->
-            selectedCategory = filterOptions[position]
-            renderBookmarkList(
-                allFavorites = allFavorites,
-                selectedCategory = selectedCategory,
-                filterAllLabel = filterOptions.first(),
-                adapter = adapter,
-                listView = listView,
-                emptyState = emptyState
-            )
-        }
-
         dialog.show()
-        dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE)
-            ?.setTextColor(ContextCompat.getColor(requireContext(), R.color.chip_selected_bg))
+    }
 
-        favoritesObserverJob = viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.uiState
-                .map { it.favoriteLocations }
-                .distinctUntilChanged()
-                .collect { favorites ->
-                    allFavorites = favorites.toMutableList()
-                    renderBookmarkList(
-                        allFavorites = allFavorites,
-                        selectedCategory = selectedCategory,
-                        filterAllLabel = filterOptions.first(),
-                        adapter = adapter,
-                        listView = listView,
-                        emptyState = emptyState
-                    )
+    private fun showMarkLocationSheet(point: GeoPoint, existingLocation: MarkedLocation? = null) {
+        if (existingLocation == null && viewModel.draftLat == null) {
+            viewModel.clearMarkDraft()
+            viewModel.draftLat = point.latitude
+            viewModel.draftLng = point.longitude
+        }
+        existingLocation?.let { location ->
+            viewModel.draftName = location.name
+            viewModel.draftDescription = location.description
+            viewModel.draftLat = location.latitude
+            viewModel.draftLng = location.longitude
+            viewLifecycleOwner.lifecycleScope.launch {
+                viewModel.draftPhotoPaths.clear()
+                viewModel.draftPhotoPaths.addAll(viewModel.getPhotosForLocation(location.id).map { it.filePath })
+                renderDraftPhotos(activePhotoContainer)
+            }
+        }
+
+        val sheet = BottomSheetDialog(requireContext())
+        val sheetView = layoutInflater.inflate(R.layout.bottom_sheet_mark_location, null)
+        val nameLayout = sheetView.findViewById<TextInputLayout>(R.id.layoutMarkedName)
+        val descriptionLayout = sheetView.findViewById<TextInputLayout>(R.id.layoutMarkedDescription)
+        val latLayout = sheetView.findViewById<TextInputLayout>(R.id.layoutMarkedLatitude)
+        val lngLayout = sheetView.findViewById<TextInputLayout>(R.id.layoutMarkedLongitude)
+        val latInput = sheetView.findViewById<TextInputEditText>(R.id.inputMarkedLatitude)
+        val lngInput = sheetView.findViewById<TextInputEditText>(R.id.inputMarkedLongitude)
+        val nameInput = sheetView.findViewById<TextInputEditText>(R.id.inputMarkedName)
+        val descriptionInput = sheetView.findViewById<TextInputEditText>(R.id.inputMarkedDescription)
+        val photoContainer = sheetView.findViewById<LinearLayout>(R.id.markedPhotoContainer)
+        val currentLocationButton = sheetView.findViewById<Button>(R.id.btnUseCurrentLocation)
+        activePhotoContainer = photoContainer
+
+        latInput.setText("%.6f".format(Locale.US, viewModel.draftLat ?: point.latitude))
+        lngInput.setText("%.6f".format(Locale.US, viewModel.draftLng ?: point.longitude))
+        nameInput.setText(viewModel.draftName)
+        descriptionInput.setText(viewModel.draftDescription)
+        renderDraftPhotos(photoContainer)
+
+        nameInput.addTextChangedListener(simpleAfterTextChanged { viewModel.draftName = it })
+        descriptionInput.addTextChangedListener(simpleAfterTextChanged { viewModel.draftDescription = it })
+        latInput.addTextChangedListener(simpleAfterTextChanged { viewModel.draftLat = it.toDoubleOrNull() })
+        lngInput.addTextChangedListener(simpleAfterTextChanged { viewModel.draftLng = it.toDoubleOrNull() })
+
+        sheetView.findViewById<ImageButton>(R.id.btnCloseMarkLocation).setOnClickListener {
+            sheet.dismiss()
+        }
+        currentLocationButton.setOnClickListener {
+            if (!hasLocationPermission()) {
+                Toast.makeText(requireContext(), "Izin lokasi belum tersedia.", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            fusedLocationClient.lastLocation.addOnSuccessListener { location ->
+                if (location == null) {
+                    Toast.makeText(requireContext(), "Lokasi saat ini belum tersedia.", Toast.LENGTH_SHORT).show()
+                    return@addOnSuccessListener
                 }
+                viewModel.draftLat = location.latitude
+                viewModel.draftLng = location.longitude
+                latInput.setText("%.6f".format(Locale.US, location.latitude))
+                lngInput.setText("%.6f".format(Locale.US, location.longitude))
+                currentLocationButton.text = "✓ Current location applied"
+                currentLocationButton.setTextColor(Color.parseColor("#388E3C"))
+                currentLocationButton.setBackgroundResource(R.drawable.bg_mark_chip_green)
+                latInput.setTextColor(Color.parseColor("#1565C0"))
+                lngInput.setTextColor(Color.parseColor("#1565C0"))
+                latLayout.setBoxStrokeColor(Color.parseColor("#1565C0"))
+                lngLayout.setBoxStrokeColor(Color.parseColor("#1565C0"))
+            }
         }
-    }
-
-    private fun renderBookmarkList(
-        allFavorites: List<FavoriteLocation>,
-        selectedCategory: String,
-        filterAllLabel: String,
-        adapter: ArrayAdapter<FavoriteLocation>,
-        listView: ListView,
-        emptyState: TextView,
-    ) {
-        val filtered = if (selectedCategory == filterAllLabel) {
-            allFavorites
-        } else {
-            allFavorites.filter { it.criteria.equals(selectedCategory, ignoreCase = true) }
+        sheetView.findViewById<Button>(R.id.btnPickGallery).setOnClickListener { pickImages.launch("image/*") }
+        sheetView.findViewById<Button>(R.id.btnTakeCamera).setOnClickListener { launchCameraForMarkedPhoto() }
+        sheetView.findViewById<Button>(R.id.btnCancelMarkedLocation).setOnClickListener {
+            if (existingLocation == null) {
+                viewModel.draftPhotoPaths.forEach { path -> File(path).delete() }
+                viewModel.clearMarkDraft()
+            }
+            sheet.dismiss()
         }
+        sheetView.findViewById<Button>(R.id.btnSaveMarkedLocation).setOnClickListener {
+            nameLayout.error = null
+            descriptionLayout.error = null
 
-        if (filtered.isEmpty()) {
-            adapter.clear()
-            adapter.notifyDataSetChanged()
-            emptyState.visibility = View.VISIBLE
-            listView.visibility = View.GONE
-            return
-        }
+            val name = sanitizeSingleLineInput(nameInput.text?.toString().orEmpty(), MAX_MARKED_NAME_LENGTH)
+            val description = sanitizeMultilineInput(descriptionInput.text?.toString().orEmpty(), MAX_MARKED_DESCRIPTION_LENGTH)
+            val lat = latInput.text?.toString()?.toDoubleOrNull()
+            val lng = lngInput.text?.toString()?.toDoubleOrNull()
 
-        adapter.clear()
-        adapter.addAll(filtered)
-        adapter.notifyDataSetChanged()
-
-        emptyState.visibility = View.GONE
-        listView.visibility = View.VISIBLE
-    }
-
-    private fun showAddFavoriteDialog(point: GeoPoint, existingFavorite: FavoriteLocation? = null) {
-        val dialogView = layoutInflater.inflate(R.layout.dialog_add_favorite_location, null)
-        val categoryLayout = dialogView.findViewById<TextInputLayout>(R.id.layoutFavoriteCategory)
-        val nameLayout = dialogView.findViewById<TextInputLayout>(R.id.layoutFavoriteName)
-        val descriptionLayout = dialogView.findViewById<TextInputLayout>(R.id.layoutFavoriteDescription)
-        val categoryInput = dialogView.findViewById<MaterialAutoCompleteTextView>(R.id.inputFavoriteCategory)
-        val nameInput = dialogView.findViewById<TextInputEditText>(R.id.inputFavoriteName)
-        val descriptionInput = dialogView.findViewById<TextInputEditText>(R.id.inputFavoriteDescription)
-
-        categoryInput.setAdapter(
-            ArrayAdapter(
-                requireContext(),
-                R.layout.item_favorite_category_option,
-                favoriteCategoryOptions
-            )
-        )
-        categoryInput.setSimpleItems(favoriteCategoryOptions.toTypedArray())
-        categoryInput.inputType = EditorInfo.TYPE_NULL
-        categoryInput.keyListener = null
-        existingFavorite?.let { favorite ->
-            categoryInput.setText(favorite.criteria, false)
-            nameInput.setText(favorite.name)
-            descriptionInput.setText(favorite.description)
-        }
-
-        val dialog = MaterialAlertDialogBuilder(requireContext())
-            .setTitle(if (existingFavorite == null) "Tambah Favorite Location" else "Edit Favorite Location")
-            .setView(dialogView)
-            .setNegativeButton("Batal", null)
-            .setPositiveButton(if (existingFavorite == null) "Simpan" else "Update", null)
-            .create()
-
-        dialog.setOnShowListener {
-            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_NEGATIVE)
-                ?.setTextColor(ContextCompat.getColor(requireContext(), R.color.chip_selected_bg))
-            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE)
-                ?.setTextColor(ContextCompat.getColor(requireContext(), R.color.chip_selected_bg))
-            dialog.getButton(androidx.appcompat.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
-                categoryLayout.error = null
-                nameLayout.error = null
-                descriptionLayout.error = null
-
-                val category = sanitizeSingleLineInput(
-                    categoryInput.text?.toString().orEmpty(),
-                    MAX_FAVORITE_NAME_LENGTH
-                )
-                val name = sanitizeSingleLineInput(
-                    nameInput.text?.toString().orEmpty(),
-                    MAX_FAVORITE_NAME_LENGTH
-                )
-                val description = sanitizeMultilineInput(
-                    descriptionInput.text?.toString().orEmpty(),
-                    MAX_FAVORITE_DESCRIPTION_LENGTH
-                )
-
-                when {
-                    existingFavorite == null &&
-                        viewModel.uiState.value.favoriteLocations.size >= MAX_FAVORITE_LOCATIONS -> {
-                        Toast.makeText(
-                            requireContext(),
-                            "Maksimum favorite location adalah $MAX_FAVORITE_LOCATIONS tempat. Hapus salah satu bookmark terlebih dahulu.",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                        dialog.dismiss()
+            when {
+                name.isBlank() -> nameLayout.error = "Nama wajib diisi"
+                description.isBlank() -> descriptionLayout.error = "Deskripsi wajib diisi"
+                lat == null || lng == null -> Toast.makeText(requireContext(), "Koordinat tidak valid.", Toast.LENGTH_SHORT).show()
+                else -> {
+                    if (existingLocation == null) {
+                        viewModel.addMarkedLocation(name, description, lat, lng, viewModel.draftPhotoPaths)
+                        Toast.makeText(requireContext(), "Marked location disimpan.", Toast.LENGTH_SHORT).show()
+                    } else {
+                        viewModel.updateMarkedLocation(
+                            id = existingLocation.id,
+                            name = name,
+                            description = description,
+                            latitude = lat,
+                            longitude = lng,
+                            createdAt = existingLocation.createdAt,
+                            photoPaths = viewModel.draftPhotoPaths,
+                        )
+                        Toast.makeText(requireContext(), "Marked location diperbarui.", Toast.LENGTH_SHORT).show()
                     }
-                    category.isBlank() -> categoryLayout.error = "Kategori wajib dipilih"
-                    category !in favoriteCategoryOptions -> categoryLayout.error = "Pilih kategori dari daftar"
-                    name.isBlank() -> nameLayout.error = "Nama tempat wajib diisi"
-                    description.isBlank() -> descriptionLayout.error = "Deskripsi wajib diisi"
-                    else -> {
-                        if (existingFavorite == null) {
-                            viewModel.addFavoriteLocation(
-                                criteria = category,
-                                name = name,
-                                description = description,
-                                latitude = point.latitude,
-                                longitude = point.longitude,
-                            )
-                            Toast.makeText(requireContext(), "Favorite location disimpan.", Toast.LENGTH_SHORT).show()
-                        } else {
-                            viewModel.updateFavoriteLocation(
-                                id = existingFavorite.id,
-                                criteria = category,
-                                name = name,
-                                description = description,
-                                latitude = point.latitude,
-                                longitude = point.longitude,
-                            )
-                            Toast.makeText(requireContext(), "Favorite location diperbarui.", Toast.LENGTH_SHORT).show()
-                        }
-                        dialog.dismiss()
-                    }
+                    activePhotoContainer = null
+                    sheet.dismiss()
                 }
             }
         }
 
-        dialog.show()
+        sheet.setOnDismissListener { activePhotoContainer = null }
+        sheet.setContentView(sheetView)
+        sheet.show()
+        sheet.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        applyLandscapeSheetLayout(sheet, sheetView)
+    }
+
+    private fun showMarkedLocationDetailSheet(location: MarkedLocation) {
+        val sheet = BottomSheetDialog(requireContext())
+        val sheetView = layoutInflater.inflate(R.layout.bottom_sheet_marked_location_detail, null)
+        sheetView.findViewById<TextView>(R.id.tvMarkedDetailName).text = location.name
+        sheetView.findViewById<TextView>(R.id.tvMarkedDetailDescription).text = location.description
+        sheetView.findViewById<TextView>(R.id.tvMarkedDetailCoordinates).text =
+            "📍 %.6f, %.6f".format(Locale.US, location.latitude, location.longitude)
+
+        val photoContainer = sheetView.findViewById<LinearLayout>(R.id.markedDetailPhotoContainer)
+        viewLifecycleOwner.lifecycleScope.launch {
+            renderPhotoPaths(photoContainer, viewModel.getPhotosForLocation(location.id).map { it.filePath }, removable = false)
+        }
+
+        sheetView.findViewById<Button>(R.id.btnNavigateMarkedLocation).setOnClickListener {
+            openGoogleMapsNavigation(requireContext(), location.latitude, location.longitude, location.name)
+        }
+        sheetView.findViewById<ImageButton>(R.id.btnCloseMarkedDetail).setOnClickListener {
+            sheet.dismiss()
+        }
+        sheetView.findViewById<Button>(R.id.btnEditMarkedLocation).setOnClickListener {
+            sheet.dismiss()
+            showMarkLocationSheet(GeoPoint(location.latitude, location.longitude), location)
+        }
+        sheetView.findViewById<Button>(R.id.btnDeleteMarkedLocation).setOnClickListener {
+            MaterialAlertDialogBuilder(requireContext())
+                .setTitle("Hapus marked location")
+                .setMessage("Hapus ${location.name} beserta semua fotonya?")
+                .setNegativeButton("Batal", null)
+                .setPositiveButton("Hapus") { _, _ ->
+                    viewModel.removeMarkedLocation(location)
+                    sheet.dismiss()
+                }
+                .show()
+        }
+        sheet.setContentView(sheetView)
+        sheet.show()
+        sheet.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        applyLandscapeSheetLayout(sheet, sheetView)
+    }
+
+    private fun simpleAfterTextChanged(onChanged: (String) -> Unit) = object : TextWatcher {
+        override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+        override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+        override fun afterTextChanged(s: Editable?) = onChanged(s?.toString().orEmpty())
+    }
+
+    private fun renderDraftPhotos(container: LinearLayout?) {
+        renderPhotoPaths(container, viewModel.draftPhotoPaths, removable = true)
+    }
+
+    private fun renderPhotoPaths(container: LinearLayout?, paths: List<String>, removable: Boolean) {
+        container ?: return
+        container.removeAllViews()
+        if (paths.isEmpty()) {
+            container.addView(TextView(requireContext()).apply {
+                text = "Belum ada foto."
+                setTextColor(ContextCompat.getColor(requireContext(), R.color.text_secondary))
+                textSize = 13f
+            })
+            return
+        }
+
+        paths.forEach { path ->
+            val frame = MaterialCardView(requireContext()).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(80), dp(80)).apply { marginEnd = dp(8) }
+                radius = dp(8).toFloat()
+                cardElevation = 0f
+                preventCornerOverlap = false
+            }
+            frame.addView(ImageView(requireContext()).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                setImageURI(Uri.fromFile(File(path)))
+                contentDescription = "Marked location photo"
+            })
+            if (removable) {
+                frame.addView(TextView(requireContext()).apply {
+                    text = "x"
+                    gravity = android.view.Gravity.CENTER
+                    textSize = 16f
+                    setTextColor(Color.WHITE)
+                    setBackgroundColor(Color.parseColor("#99000000"))
+                    layoutParams = android.widget.FrameLayout.LayoutParams(
+                        dp(32),
+                        dp(32),
+                        android.view.Gravity.TOP or android.view.Gravity.END,
+                    )
+                    setOnClickListener {
+                        viewModel.draftPhotoPaths.remove(path)
+                        renderDraftPhotos(container)
+                    }
+                })
+            }
+            container.addView(frame)
+        }
+    }
+
+    private fun launchCameraForMarkedPhoto() {
+        val dir = File(requireContext().filesDir, "marked_location_photos")
+        dir.mkdirs()
+        val safeName = viewModel.draftName.ifBlank { "marked_location" }
+            .replace(Regex("[^A-Za-z0-9_-]"), "_")
+            .take(40)
+        val file = File(dir, "${safeName}_${System.currentTimeMillis()}.jpg")
+        currentPhotoPath = file.absolutePath
+        currentPhotoUri = FileProvider.getUriForFile(
+            requireContext(),
+            "${requireContext().packageName}.fileprovider",
+            file,
+        )
+        currentPhotoUri?.let { takePicture.launch(it) }
+    }
+
+    private fun copyUriToInternalStorage(context: Context, uri: Uri, locationName: String): String {
+        val dir = File(context.filesDir, "marked_location_photos")
+        dir.mkdirs()
+        val safeName = locationName.ifBlank { "marked_location" }
+            .replace(Regex("[^A-Za-z0-9_-]"), "_")
+            .take(40)
+        val file = File(dir, "${safeName}_${System.currentTimeMillis()}.jpg")
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            file.outputStream().use { output -> input.copyTo(output) }
+        }
+        return file.absolutePath
+    }
+
+    private fun openGoogleMapsNavigation(context: Context, lat: Double, lng: Double, name: String) {
+        val uri = Uri.parse("google.navigation:q=$lat,$lng&label=${Uri.encode(name)}")
+        val intent = Intent(Intent.ACTION_VIEW, uri).apply { setPackage("com.google.android.apps.maps") }
+        if (intent.resolveActivity(context.packageManager) != null) {
+            context.startActivity(intent)
+        } else {
+            val browserUri = Uri.parse("https://www.google.com/maps/dir/?api=1&destination=$lat,$lng")
+            context.startActivity(Intent(Intent.ACTION_VIEW, browserUri))
+        }
+    }
+
+    private fun captureMapView(mapView: View): Bitmap {
+        val bitmap = Bitmap.createBitmap(mapView.width, mapView.height, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        mapView.draw(canvas)
+        return bitmap
+    }
+
+    private fun saveBitmapToCache(context: Context, bitmap: Bitmap): Uri {
+        val file = File(context.cacheDir, "map_story_${System.currentTimeMillis()}.jpg")
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+        return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+    }
+
+    private fun shareToInstagramStory(context: Context, bitmap: Bitmap) {
+        val uri = saveBitmapToCache(context, bitmap)
+        val intent = Intent("com.instagram.share.ADD_TO_STORY").apply {
+            setDataAndType(uri, "image/jpeg")
+            setPackage("com.instagram.android")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        context.grantUriPermission("com.instagram.android", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            context.startActivity(intent)
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(context, "Instagram tidak terinstall", Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun cancelPendingLongPress() {
