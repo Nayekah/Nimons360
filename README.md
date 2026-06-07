@@ -1,6 +1,6 @@
 # if3210-ms1-tubes-2026
 
-> Milestone 1 IF3210 - Mobile Application Development
+> Milestone 1+2 IF3210 - Mobile Application Development
 
 <p align="center">
     <img src="app/src/main/res/drawable/app_logo.png" width="220" alt="Nimons360-NGS Logo">
