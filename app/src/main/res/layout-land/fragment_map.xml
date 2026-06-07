@@ -355,7 +355,7 @@
         android:contentDescription="Share map to Instagram Story"
         app:backgroundTint="@android:color/white"
         app:fabSize="mini"
-        app:srcCompat="@drawable/ic_copy"
+        app:srcCompat="@drawable/ic_instagram"
         app:tint="@color/chip_selected_bg" />
 
     <com.google.android.material.floatingactionbutton.FloatingActionButton
