@@ -60,9 +60,10 @@ Nimons360-NGS is an Android mobile app for managing families and live location p
 | --- | --- |
 | ![Profile Page](docs/foto_aplikasi/profile-page.jpeg) | ![Edit Profile](docs/foto_aplikasi/edit-profile.jpeg) |
 
-| Initial Location Permission Request |
-| --- |
-| ![Initial Location Permission Request](docs/foto_aplikasi/initial-location-permission-request-profile-page.jpeg) |
+| Analytics Page | Custom Pin Page |
+| --- | --- |
+| ![Analytics Page](docs/foto_aplikasi/analytics.jpeg) | ![Custom Pin Page](docs/foto_aplikasi/custom-pin.jpeg) |
+
 
 ### Family Management
 
@@ -82,19 +83,29 @@ Nimons360-NGS is an Android mobile app for managing families and live location p
 | --- | --- |
 | ![Family Detail](docs/foto_aplikasi/family-detail-page.jpeg) | ![Family Detail Not a Member](docs/foto_aplikasi/family-detail-page-not-a-family.jpeg) |
 
+| QR Join Family | Send Broadcast |
+| --- | --- |
+| ![QR Join Family](docs/foto_aplikasi/family-qr-invite.jpeg) | ![Send Broadcast](docs/foto_aplikasi/send-message.jpeg) |
+
 | Join Family | Leave Family |
 | --- | --- |
 | ![Join Family](docs/foto_aplikasi/join-family.jpeg) | ![Leave Family](docs/foto_aplikasi/leave-family.jpeg) |
 
 ### Map and Favorite Locations
 
-| Map Page | Favorite Location Map |
-| --- | --- |
-| ![Map Page](docs/foto_aplikasi/map-page.jpeg) | ![Favorite Location Map](docs/foto_aplikasi/favorite-location-map.jpeg) |
 
-| Favorite Location List from Map |
+| Initial Location Permission Request |Map user detail |
+| --- | --- |
+| ![Initial Location Permission Request](docs/foto_aplikasi/initial-location-permission-request-profile-page.jpeg) |  ![user detail](docs/foto_aplikasi/map-user-detail.jpeg) |
+
+| Create mark | mark detail |
+| --- | --- |
+| ![Create Mark](docs/foto_aplikasi/map-mark-location.jpeg) |  ![mark detail](docs/foto_aplikasi/map-mark-detail.jpeg) |
+
+
+| Map Page |
 | --- |
-| ![Favorite Location List from Map](docs/foto_aplikasi/favorite-location-list-map.jpeg) |
+| ![Map Page](docs/foto_aplikasi/map-page.jpeg) |
 
 <br/>
 
