@@ -11,7 +11,7 @@ Selain analisis, bagian ini juga menunjukkan implementasi yang benar-benar diker
 
 ## Ringkasan
 
-### Praktik Keamanan Yang Diimplementasikan (Requirement 1)
+### Praktik Keamanan Yang Diimplementasikan
 
 | Praktik | Dilakukan di Section |
 |---------|---------------------|
@@ -20,7 +20,7 @@ Selain analisis, bagian ini juga menunjukkan implementasi yang benar-benar diker
 | Penggunaan koneksi aman (HTTPS) | M9: Fix 3 |
 | Error handling tanpa ekspos informasi sensitif | M8: Fix 1-6 |
 
-### Analisis Risiko (Requirement 2)
+### Analisis Risiko
 
 | Vulnerability | Section |
 |---------------|---------|
