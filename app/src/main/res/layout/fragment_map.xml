@@ -453,7 +453,7 @@
         app:backgroundTint="@android:color/white"
         app:elevation="10dp"
         app:fabSize="mini"
-        app:srcCompat="@drawable/ic_copy"
+        app:srcCompat="@drawable/ic_instagram"
         app:tint="@color/chip_selected_bg"
         app:strokeColor="#D7E3FF"
         app:strokeWidth="1dp" />

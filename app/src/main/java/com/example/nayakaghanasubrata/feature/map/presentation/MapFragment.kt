@@ -1719,23 +1719,27 @@ class MapFragment : Fragment() {
     }
 
     private fun saveBitmapToCache(context: Context, bitmap: Bitmap): Uri {
-        val file = File(context.cacheDir, "map_story_${System.currentTimeMillis()}.jpg")
+        val dir = File(context.cacheDir, "cache_exports").apply { mkdirs() }
+        val file = File(dir, "map_story_${System.currentTimeMillis()}.jpg")
         file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.JPEG, 90, it) }
         return FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
     }
 
     private fun shareToInstagramStory(context: Context, bitmap: Bitmap) {
-        val uri = saveBitmapToCache(context, bitmap)
-        val intent = Intent("com.instagram.share.ADD_TO_STORY").apply {
-            setDataAndType(uri, "image/jpeg")
-            setPackage("com.instagram.android")
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        context.grantUriPermission("com.instagram.android", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         try {
+            val uri = saveBitmapToCache(context, bitmap)
+            val intent = Intent("com.instagram.share.ADD_TO_STORY").apply {
+                setDataAndType(uri, "image/jpeg")
+                setPackage("com.instagram.android")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            context.grantUriPermission("com.instagram.android", uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
             context.startActivity(intent)
         } catch (_: ActivityNotFoundException) {
             Toast.makeText(context, "Instagram tidak terinstall", Toast.LENGTH_SHORT).show()
+        } catch (throwable: Exception) {
+            Log.e(TAG, "Failed to share map to Instagram Story", throwable)
+            Toast.makeText(context, "Gagal membagikan ke Instagram Story.", Toast.LENGTH_SHORT).show()
         }
     }
 
