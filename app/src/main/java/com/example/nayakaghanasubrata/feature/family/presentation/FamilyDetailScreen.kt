@@ -5,6 +5,7 @@ import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.view.View
+import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
@@ -880,13 +881,19 @@ private fun MemberAvatar(
             factory = { context ->
                 ImageView(context).apply {
                     scaleType = ImageView.ScaleType.CENTER_CROP
+                    layoutParams = ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
                     contentDescription = "${member.fullName} profile photo"
                 }
             },
             update = { imageView ->
                 imageView.loadRemoteProfileImage(imageUrl)
             },
-            modifier = Modifier.size(42.dp),
+            modifier = Modifier
+                .size(42.dp)
+                .clip(CircleShape),
         )
     } else {
         Surface(

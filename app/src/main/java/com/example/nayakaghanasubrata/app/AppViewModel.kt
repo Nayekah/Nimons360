@@ -69,6 +69,7 @@ data class UiState(
     val networkStatus: NetworkStatus = NetworkStatus(isConnected = false, type = ConnectionType.NONE),
     val pendingDeepLinkFamilyId: Int? = null,
     val pendingDeepLinkFamilyCode: String = "",
+    val previousScreen: AppScreen? = null,
 )
 
 class AppViewModel(application: Application) : AndroidViewModel(application) {
@@ -127,6 +128,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                         user = user,
                         screen = AppScreen.HOME,
                         selectedTab = MainTab.HOME,
+                        previousScreen = null,
                         emailInput = "",
                         passwordInput = "",
                         emailInputError = null,
@@ -165,6 +167,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     user = null,
                     screen = AppScreen.AUTH,
                     selectedTab = MainTab.HOME,
+                    previousScreen = null,
                     signOutDialogVisible = false,
                 )
             }
@@ -180,28 +183,29 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     MainTab.MAP -> AppScreen.MAP
                     MainTab.FAMILIES -> AppScreen.FAMILIES
                 },
+                previousScreen = null,
             )
         }
     }
 
     fun openProfile() {
-        _uiState.update { it.copy(screen = AppScreen.PROFILE) }
+        _uiState.update { it.copy(screen = AppScreen.PROFILE, previousScreen = it.screen) }
     }
 
     fun openAnalytics() {
-        _uiState.update { it.copy(screen = AppScreen.ANALYTICS) }
+        _uiState.update { it.copy(screen = AppScreen.ANALYTICS, previousScreen = it.screen) }
     }
 
     fun openCustomizePin() {
-        _uiState.update { it.copy(screen = AppScreen.CUSTOMIZE_PIN) }
+        _uiState.update { it.copy(screen = AppScreen.CUSTOMIZE_PIN, previousScreen = it.screen) }
     }
 
     fun openCreateFamily() {
-        _uiState.update { it.copy(screen = AppScreen.CREATE_FAMILY) }
+        _uiState.update { it.copy(screen = AppScreen.CREATE_FAMILY, previousScreen = it.screen) }
     }
 
     fun openFamilyDetail() {
-        _uiState.update { it.copy(screen = AppScreen.FAMILY_DETAIL) }
+        _uiState.update { it.copy(screen = AppScreen.FAMILY_DETAIL, previousScreen = it.screen) }
     }
 
     fun handleDeepLink(familyId: Int, code: String) {
@@ -210,6 +214,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                 pendingDeepLinkFamilyId = familyId,
                 pendingDeepLinkFamilyCode = code,
                 screen = AppScreen.FAMILY_DETAIL,
+                previousScreen = it.screen,
             )
         }
     }
@@ -221,7 +226,12 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun backToMainFromSubScreen() {
-        selectTab(uiState.value.selectedTab)
+        val prev = uiState.value.previousScreen
+        if (prev != null) {
+            _uiState.update { it.copy(screen = prev, previousScreen = null) }
+        } else {
+            selectTab(uiState.value.selectedTab)
+        }
     }
 
     fun openEditNameSheet() {
