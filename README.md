@@ -42,6 +42,10 @@ Nimons360-NGS is an Android mobile app for managing families and live location p
 
 <br/>
 
+## Documentation
+- [OWASP Security Documentation](./OWASP.md)
+- [Accessibility Documentation](./ACCESSIBILITY.md)
+
 ## Page Showcase
 
 ### Authentication and Home
@@ -167,19 +171,6 @@ Nimons360-NGS is an Android mobile app for managing families and live location p
      ```powershell
      adb install -r app\build\outputs\apk\debug\app-debug.apk
      ```
-
-## OWASP Mobile Security Notes
-
-### M9: Insecure Data Storage
-
-The app stores bearer tokens and token expiry timestamps in `EncryptedSharedPreferences` through AndroidX Security Crypto. The encryption key is backed by Android Keystore, and legacy session values from the older DataStore-based storage are migrated once and then removed.
-
-Non-sensitive profile preferences, such as notification enabled/disabled and share-location enabled/disabled, are stored in regular `SharedPreferences` because they do not contain credentials or personal secrets. Profile photos are uploaded to the backend and only the returned `profileImageUrl` is kept in app state.
-
-Relevant implementation files:
-- `app/src/main/java/com/example/nayakaghanasubrata/core/session/SessionManager.kt`
-- `app/src/main/java/com/example/nayakaghanasubrata/feature/profile/data/ProfilePreferences.kt`
-- `app/src/main/java/com/example/nayakaghanasubrata/feature/profile/data/ProfileRepository.kt`
 
 ## Contributor
 
