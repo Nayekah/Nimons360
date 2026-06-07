@@ -8,4 +8,5 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="secure_session.xml" />
     <exclude domain="file" path="datastore/session.preferences_pb" />
+    <exclude domain="database" path="family_local.db" />
 </full-backup-content>

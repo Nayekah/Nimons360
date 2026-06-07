@@ -1,6 +1,7 @@
 package com.example.nayakaghanasubrata.core.websocket
 
 import android.util.Log
+import com.example.nayakaghanasubrata.BuildConfig
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -104,18 +105,24 @@ class WebSocketManager private constructor() {
                     }
 
                     "error" -> {
-                        Log.w(TAG, "WS error event: $text")
+                        if (BuildConfig.DEBUG) Log.w(TAG, "WS error event received, size=${text.length}")
+                        else Log.w(TAG, "WS error event received")
                     }
 
-                    else -> Log.w(TAG, "Unknown WS message type: $type, raw=$text")
+                    else -> {
+                        if (BuildConfig.DEBUG) Log.w(TAG, "Unknown WS message type: $type, size=${text.length}")
+                        else Log.w(TAG, "Unknown WS message type: $type")
+                    }
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to parse WS message: $text", e)
+                if (BuildConfig.DEBUG) Log.e(TAG, "Failed to parse WS message, type=$type, size=${text.length}: ${e.javaClass.simpleName}")
+                else Log.e(TAG, "Failed to parse WS message")
             }
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-            Log.e(TAG, "WebSocket failure: ${t.message}", t)
+            if (BuildConfig.DEBUG) Log.e(TAG, "WebSocket failure: ${t.javaClass.simpleName}, code=${response?.code}")
+            else Log.e(TAG, "WebSocket failure")
             isOpen = false
             this@WebSocketManager.webSocket = null
         }

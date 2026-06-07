@@ -146,51 +146,6 @@ paths:
         '500':
           $ref: '#/components/responses/InternalServerError'
 
-  /api/me/photo:
-    post:
-      tags:
-        - Profile
-      summary: Upload current user profile photo
-      description: Uploads or replaces the current user's profile photo.
-      operationId: uploadProfilePhoto
-      requestBody:
-        required: true
-        content:
-          multipart/form-data:
-            schema:
-              type: object
-              required:
-                - photo
-              properties:
-                photo:
-                  type: string
-                  format: binary
-                  description: PNG or JPEG image, maximum 500 KB.
-      responses:
-        '200':
-          description: Profile photo uploaded successfully
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UserProfileResponse'
-              examples:
-                success:
-                  value:
-                    data:
-                      id: 12
-                      nim: '13522084'
-                      email: 13522084@std.stei.itb.ac.id
-                      fullName: Dhafin Fawwaz Ikramullah
-                      profileImageUrl: https://mad.labpro.hmif.dev/uploads/13522084.png
-                      createdAt: '2026-03-15T10:00:00Z'
-                      updatedAt: '2026-03-16T08:30:00Z'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '500':
-          $ref: '#/components/responses/InternalServerError'
-
   /api/families:
     get:
       tags:
@@ -325,6 +280,7 @@ paths:
                         members:
                           - fullName: D********* T*********
                             email: '********@std.stei.itb.ac.id'
+                            profileImageUrl: https://mad.labpro.hmif.dev/uploads/13522084.png
         '401':
           $ref: '#/components/responses/Unauthorized'
         '500':
@@ -362,6 +318,7 @@ paths:
                       members:
                         - fullName: D********* T*********
                           email: '********@std.stei.itb.ac.id'
+                          profileImageUrl: https://mad.labpro.hmif.dev/uploads/13522084.png
                 memberView:
                   summary: Family detail for existing member
                   value:
@@ -496,7 +453,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/UploadPhotoResponse'
+                $ref: '#/components/schemas/UserProfileResponse'
               examples:
                 success:
                   value:
@@ -505,7 +462,7 @@ paths:
                       nim: '13522084'
                       email: 13522084@std.stei.itb.ac.id
                       fullName: Dhafin Fawwaz Ikramullah
-                      profileImageUrl: /uploads/13522084.png
+                      profileImageUrl: https://mad.labpro.hmif.dev/uploads/13522084.png
                       createdAt: '2026-03-15T10:00:00Z'
                       updatedAt: '2026-03-15T10:00:00Z'
         '400':
@@ -623,11 +580,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          description: Not a member of this family
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -670,11 +623,7 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
-          description: Not a member of this family, or target not in family
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
+          $ref: '#/components/responses/Forbidden'
         '500':
           $ref: '#/components/responses/InternalServerError'
 
@@ -744,6 +693,18 @@ components:
                 error:
                   code: CONFLICT
                   message: Invalid family code.
+    Forbidden:
+      description: The authenticated user does not have permission to perform this action.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+          examples:
+            notMember:
+              value:
+                error:
+                  code: FORBIDDEN
+                  message: You are not a member of this family.
     InternalServerError:
       description: Unexpected server-side error.
       content:
@@ -909,6 +870,11 @@ components:
         - data
       properties:
         data:
+          discriminator:
+            propertyName: isMember
+            mapping:
+              'false': '#/components/schemas/FamilyDetailGuestView'
+              'true': '#/components/schemas/FamilyDetailMemberView'
           oneOf:
             - $ref: '#/components/schemas/FamilyDetailGuestView'
             - $ref: '#/components/schemas/FamilyDetailMemberView'
@@ -1061,11 +1027,6 @@ components:
           nullable: true
           description: Present for endpoints that expose the membership join timestamp.
           example: '2026-03-15T10:00:00Z'
-        profileImageUrl:
-          type: string
-          format: uri
-          nullable: true
-          example: https://mad.labpro.hmif.dev/uploads/13522084.png
 
     MaskedFamilyMember:
       type: object
@@ -1400,16 +1361,7 @@ components:
         data:
           $ref: '#/components/schemas/GreetingResult'
 
-    UploadPhotoResponse:
-      type: object
-      additionalProperties: false
-      required:
-        - data
-      properties:
-        data:
-          $ref: '#/components/schemas/UserProfile'
 
-    ErrorResponse:
       type: object
       additionalProperties: true
       required:

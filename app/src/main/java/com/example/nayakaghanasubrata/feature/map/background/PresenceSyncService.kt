@@ -7,6 +7,7 @@ import android.os.IBinder
 import android.util.Log
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
+import com.example.nayakaghanasubrata.BuildConfig
 import com.example.nayakaghanasubrata.core.battery.BatteryStatus
 import com.example.nayakaghanasubrata.core.battery.BatteryStatusMonitor
 import com.example.nayakaghanasubrata.core.network.NetworkMonitor
@@ -173,7 +174,8 @@ class PresenceSyncService : LifecycleService() {
                         )
                         updateForegroundNotification(location.latitude, location.longitude)
                     } catch (error: Exception) {
-                        Log.e(TAG, "Failed to publish background presence", error)
+                        if (BuildConfig.DEBUG) Log.e(TAG, "Failed to publish background presence: ${error.javaClass.simpleName}")
+                        else Log.e(TAG, "Failed to publish background presence")
                     }
                 }
             }
