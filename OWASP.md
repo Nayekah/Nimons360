@@ -1,4 +1,4 @@
-# OWASP Notes
+# OWASP Mobile Top 10 (2024) - Security Analysis & Remediation
 
 Dokumen ini melengkapi requirement OWASP di `specs.md`, khususnya:
 - M4: Insufficient Input/Output Validation
@@ -7,11 +7,58 @@ Dokumen ini melengkapi requirement OWASP di `specs.md`, khususnya:
 
 Selain analisis, bagian ini juga menunjukkan implementasi yang benar-benar dipasang di kode.
 
-## Praktik Keamanan Yang Diimplementasikan
+---
 
-### 1. Input validation
+## Ringkasan
 
-Validasi client-side dipasang pada login, edit profile, create family, join code, broadcast notification, dan greeting.
+### Praktik Keamanan Yang Diimplementasikan (Requirement 1)
+
+| Praktik | Dilakukan di Section |
+|---------|---------------------|
+| Input validation pada form | M4: Fix 1-5 |
+| Validasi domain remote image URL (SSRF prevention) | M4: Fix 6 |
+| Penyimpanan data sensitif secara aman | M9: Fix 1 |
+| Penggunaan koneksi aman (HTTPS) | M9: Fix 3 |
+| Error handling tanpa ekspos informasi sensitif | M8: Fix 1-4 |
+| Release build code obfuscation | M8: Fix 5 |
+| Restriksi FileProvider path | M8: Fix 6 |
+
+### Analisis Risiko (Requirement 2)
+
+| Vulnerability | Section |
+|---------------|---------|
+| M4: Insufficient Input/Output Validation | M4 |
+| M6: Insecure IPC Mechanisms | M8 |
+| M8: Security Misconfiguration | M8 |
+| M9: Insecure Data Storage | M9 |
+
+---
+
+## M4: Insufficient Input/Output Validation
+
+### Status Sebelum
+
+Email login sudah divalidasi dengan regex kampus `^[0-9]+@std\.stei\.itb\.ac\.id$`. Password hanya dicek apakah kosong atau tidak, tanpa panjang minimum atau filter karakter. Ini keputusan desain karena server yang mendefinisikan kredensial valid (format NIM), jadi client hanya perlu sanity check.
+
+Family name sudah divalidasi dengan panjang 3-40 karakter dan filter `[A-Za-z0-9 ]`. Join code sudah disanitasi real-time menjadi uppercase alphanumeric dengan panjang tepat 6 karakter.
+
+Display name hanya dicek `.isBlank()` dan panjang 3-60 karakter, tanpa character filter. Broadcast message hanya dicek panjang 3-200 karakter, tanpa content filtering.
+
+### Temuan Celah
+
+Password tidak memiliki persyaratan kompleksitas, tapi ini acceptable karena server yang kontrol validasi kredensial. Display name tidak ada character filter, berpotensi mengandung karakter khusus yang bisa merusak tampilan. Broadcast message tidak ada content filtering, meskipun tidak ada XSS vector di native app, tetap berisiko kalau di masa depan ada WebView.
+
+Join code dari deeplink (`nimons360://family/{id}?code={code}`) tidak melewati sanitasi yang sama seperti jalur ketik manual. Sanitasi hanya diterapkan di `onJoinFamilyCodeChanged` (UI), sedangkan code dari URI query parameter langsung masuk ke `joinFamilyCodeInput` tanpa filter alphanumeric. Karakter spesial seperti `!@#$%^&*()` bisa lolos ke server. Selain itu, `familyId` dari deeplink tidak divalidasi batas bawah; `toIntOrNull()` menerima nilai negatif dan nol, menyebabkan request API dengan ID tidak valid.
+
+Remote image URL dari `profileImageUrl` di-load tanpa validasi domain. Fungsi `toAbsoluteImageUrl()` menerima semua URL berawalan `https://` tanpa memeriksa apakah domain-nya adalah `mad.labpro.hmif.dev`. Jika server (asumsi tidak aman) mengembalikan URL malicious, aplikasi akan membuka koneksi ke domain arbitrary, mengekspos IP pengguna (client-side SSRF).
+
+### Prinsip yang Diterapkan
+
+Semua validasi dilakukan client-side sebelum request dikirim ke server. Validasi mencakup format (regex untuk email), panjang minimum dan maksimum, serta character whitelist untuk mencegah injection. Join code disanitasi real-time di UI layer, bukan hanya di ViewModel, sehingga user tidak bisa memasukkan karakter invalid dari awal. Validasi juga diterapkan di semua entry point termasuk deeplink (IPC), bukan hanya form UI, sehingga tidak ada bypass dari intent eksternal. Remote image URL divalidasi domain untuk mencegah koneksi ke server luar. Server-side validation tetap diperlukan karena client bisa dimodifikasi manual.
+
+### Fix
+
+Validasi client-side dipasang pada login, edit profile, create family, join code, broadcast notification, greeting, dan deeplink handler.
 
 Contoh pada [AppViewModel.kt](app/src/main/java/com/example/nayakaghanasubrata/app/AppViewModel.kt):
 
@@ -45,17 +92,321 @@ if (sanitizedMessage.length !in 3..200) {
 }
 ```
 
-Join code juga dibatasi ke karakter aman dan panjang tepat 6:
+Join code dibatasi ke karakter aman dan panjang tepat 6:
 
 ```kotlin
 val sanitized = value.uppercase().filter { it.isLetterOrDigit() }.take(6)
 ```
 
-### 2. Penyimpanan data sensitif secara aman
+#### Fix 5: Deeplink Sanitization + familyId Validation
 
-Token auth, expiry, dan data identitas inti tidak lagi ditaruh di preference biasa. Penyimpanan dilakukan dengan `EncryptedSharedPreferences` di [SessionManager.kt](app/src/main/java/com/example/nayakaghanasubrata/core/session/SessionManager.kt).
+**File:** [MainActivity.kt](app/src/main/java/com/example/nayakaghanasubrata/MainActivity.kt)
 
-Contoh implementasi:
+**Before:**
+```kotlin
+private fun handleDeepLink(intent: Intent?) {
+    val uri = intent?.data ?: return
+    if (uri.scheme != "nimons360" || uri.host != "family") return
+    val familyId = uri.lastPathSegment?.toIntOrNull() ?: return
+    val code = uri.getQueryParameter("code") ?: ""
+    appViewModel.handleDeepLink(familyId, code)
+}
+```
+
+**After:**
+```kotlin
+private fun handleDeepLink(intent: Intent?) {
+    val uri = intent?.data ?: return
+    if (uri.scheme != "nimons360" || uri.host != "family") return
+    val familyId = uri.lastPathSegment?.toIntOrNull()?.takeIf { it > 0 } ?: return
+    val code = uri.getQueryParameter("code")
+        ?.uppercase()
+        ?.filter { it.isLetterOrDigit() }
+        ?.take(6)
+        ?: ""
+    appViewModel.handleDeepLink(familyId, code)
+}
+```
+
+Deeplink code sekarang disanitasi identik dengan `onJoinFamilyCodeChanged`: uppercase, filter alphanumeric, maksimal 6 karakter. `familyId` juga divalidasi harus > 0.
+
+**File:** [FamilyViewModel.kt](app/src/main/java/com/example/nayakaghanasubrata/feature/family/presentation/FamilyViewModel.kt)
+
+**Before:**
+```kotlin
+fun openJoinDialog() {
+    if (uiState.value.currentFamilyDetail?.isMember != false) return
+    val pendingCode = uiState.value.pendingDeepLinkJoinCode
+    _uiState.update {
+        it.copy(
+            joinDialogVisible = true,
+            joinFamilyCodeInput = pendingCode.ifBlank { "" },
+            ...
+        )
+    }
+}
+```
+
+**After:**
+```kotlin
+fun openJoinDialog() {
+    if (uiState.value.currentFamilyDetail?.isMember != false) return
+    val pendingCode = uiState.value.pendingDeepLinkJoinCode
+    val sanitized = pendingCode.uppercase().filter { it.isLetterOrDigit() }.take(6)
+    _uiState.update {
+        it.copy(
+            joinDialogVisible = true,
+            joinFamilyCodeInput = sanitized.ifBlank { "" },
+            ...
+        )
+    }
+}
+```
+
+Lapisan tambahan sanitasi di `openJoinDialog` sebagai defense-in-depth, sehingga jika ada codepath lain yang mengisi `pendingDeepLinkJoinCode`, code tetap tersanitasi saat dialog dibuka.
+
+#### Fix 6: Remote Image URL Domain Validation (SSRF Prevention)
+
+**File:** [FamilyDetailScreen.kt](app/src/main/java/com/example/nayakaghanasubrata/feature/family/presentation/FamilyDetailScreen.kt) dan [AppRoot.kt](app/src/main/java/com/example/nayakaghanasubrata/app/AppRoot.kt)
+
+`toAbsoluteImageUrl()` sebelumnya menerima semua URL yang berawalan `https://` tanpa validasi domain. Jika server mengembalikan `profileImageUrl` malicious (misal `https://attacker.com/collect?ip=`), aplikasi akan membuka koneksi ke domain arbitrary, mengekspos IP pengguna.
+
+**Before:**
+```kotlin
+private fun String.toAbsoluteImageUrl(): String {
+    if (isBlank()) return ""
+    return if (startsWith("https://")) {
+        this  // <- semua https URL diterima tanpa validasi domain
+    } else if (startsWith("http://")) {
+        ""
+    } else {
+        "https://mad.labpro.hmif.dev${if (startsWith("/")) this else "/$this"}"
+    }
+}
+```
+
+**After:**
+```kotlin
+private fun String.toAbsoluteImageUrl(): String {
+    if (isBlank()) return ""
+    return if (startsWith("https://")) {
+        if (startsWith("https://mad.labpro.hmif.dev")) this else ""
+    } else if (startsWith("http://")) {
+        ""
+    } else {
+        "https://mad.labpro.hmif.dev${if (startsWith("/")) this else "/$this"}"
+    }
+}
+```
+
+URL external yang bukan dari domain `mad.labpro.hmif.dev` akan dikembalikan sebagai string kosong, sehingga tidak ada koneksi yang dibuat. Fix diterapkan di kedua file yang memiliki duplikasi fungsi `toAbsoluteImageUrl()`.
+
+### Status Akhir
+
+Semua form input (email, display name, family name, join code, broadcast message, greeting) sudah divalidasi di client-side. Deeplink entry point sekarang juga menerapkan sanitasi yang identik dengan form UI, sehingga tidak ada bypass via intent eksternal. `familyId` dari deeplink divalidasi harus bilangan bulat positif. Remote image URL sekarang divalidasi domain sebelum koneksi dibuka untuk mencegah SSRF. Semua risiko input validation sekarang Low.
+
+---
+
+## M8: Security Misconfiguration
+
+### Status Sebelum
+
+Cleartext traffic sudah dimatikan di manifest dengan `usesCleartextTraffic="false"`. Tapi HttpLoggingInterceptor aktif di semua build type, termasuk release. Log.e() dengan full stack trace juga aktif di production. WebSocket manager me-log raw payload yang berisi PII seperti email, nama, dan koordinat GPS.
+
+Selain itu, release build tidak memiliki code obfuscation (`isMinifyEnabled = false`) sehingga APK bisa di-decompile dengan mudah. FileProvider mengekspos seluruh cache directory (`path="."`) tanpa restriksi subdirectory.
+
+### Temuan Celah
+
+HttpLoggingInterceptor aktif di release build membuat URL dan response code terekspos di logcat semua device. Log.e() dengan full stack trace di production membuat detail exception bisa dibaca via logcat. WebSocket raw payload logging mengekspos PII (email, nama, GPS coordinates) di logcat.
+
+Selain itu, `isMinifyEnabled = false` di release build berarti tidak ada code obfuscation, sehingga APK release mengandung semua nama class, method, dan hardcoded string (API URL, deeplink scheme) yang bisa dibaca dengan mudah via decompiler. FileProvider juga mengekspos seluruh cache directory (`path="."`) sehingga aplikasi penerima URI permission grant bisa mengakses file apa pun di cache, bukan hanya file yang dibagikan.
+
+### Prinsip yang Diterapkan
+
+Semua logging sekarang build-type aware. Detail lengkap hanya muncul di debug builds untuk troubleshooting, sementara release builds hanya menampilkan pesan minimal tanpa data sensitif. Exception object tidak di-pass ke Log di release builds untuk mencegah stack trace leakage. Raw payload tidak di-log, hanya metadata seperti type dan size yang aman.
+
+### Fix
+
+#### Fix 1: HTTP Logging Interceptor - Guard dengan BuildConfig.DEBUG
+
+**File:** [ApiClientFactory.kt](app/src/main/java/com/example/nayakaghanasubrata/core/network/ApiClientFactory.kt)
+
+**Before:**
+```kotlin
+val logging = HttpLoggingInterceptor().apply {
+    level = HttpLoggingInterceptor.Level.BASIC
+}
+```
+
+**After:**
+```kotlin
+val logging = HttpLoggingInterceptor().apply {
+    level = if (com.example.nayakaghanasubrata.BuildConfig.DEBUG) {
+        HttpLoggingInterceptor.Level.BASIC
+    } else {
+        HttpLoggingInterceptor.Level.NONE
+    }
+}
+```
+
+Debug builds dapat `Level.BASIC` untuk development, release builds dapat `Level.NONE` sehingga tidak ada HTTP logging sama sekali. Ini mencegah kebocoran informasi API usage di production.
+
+---
+
+#### Fix 2: WebSocket Manager - Raw Payload Logging
+
+**File:** [WebsocketManager.kt](app/src/main/java/com/example/nayakaghanasubrata/core/websocket/WebsocketManager.kt)
+
+**Before:**
+```kotlin
+"error" -> {
+    Log.w(TAG, "WS error event: $text")
+}
+
+else -> Log.w(TAG, "Unknown WS message type: $type, raw=$text")
+```
+
+**After:**
+```kotlin
+"error" -> {
+    if (BuildConfig.DEBUG) Log.w(TAG, "WS error event received, size=${text.length}")
+    else Log.w(TAG, "WS error event received")
+}
+
+else -> {
+    if (BuildConfig.DEBUG) Log.w(TAG, "Unknown WS message type: $type, size=${text.length}")
+    else Log.w(TAG, "Unknown WS message type: $type")
+}
+```
+
+Raw payload `$text` tidak lagi di-log. Hanya metadata yang di-log yaitu `type` dan `size` yang aman dan tidak berisi PII. Stack trace tidak di-pass ke Log di release builds.
+
+---
+
+#### Fix 3: WebSocket Manager - Connection Failure Logging
+
+**File:** [WebsocketManager.kt](app/src/main/java/com/example/nayakaghanasubrata/core/websocket/WebsocketManager.kt)
+
+**Before:**
+```kotlin
+override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+    Log.e(TAG, "WebSocket failure: ${t.message}", t)
+    isOpen = false
+    this@WebSocketManager.webSocket = null
+}
+```
+
+**After:**
+```kotlin
+override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+    if (BuildConfig.DEBUG) Log.e(TAG, "WebSocket failure: ${t.javaClass.simpleName}, code=${response?.code}")
+    else Log.e(TAG, "WebSocket failure")
+    isOpen = false
+    this@WebSocketManager.webSocket = null
+}
+```
+
+`t.message` diganti dengan `t.javaClass.simpleName` yang hanya nama exception type dan aman. Response code di-log untuk debugging karena tidak sensitif. Stack trace hanya muncul di debug builds.
+
+---
+
+#### Fix 4: Presence Sync Service - Location Data Exposure
+
+**File:** [PresenceSyncService.kt](app/src/main/java/com/example/nayakaghanasubrata/feature/map/background/PresenceSyncService.kt)
+
+**Before:**
+```kotlin
+} catch (error: Exception) {
+    Log.e(TAG, "Failed to publish background presence", error)
+}
+```
+
+**After:**
+```kotlin
+} catch (error: Exception) {
+    if (BuildConfig.DEBUG) Log.e(TAG, "Failed to publish background presence: ${error.javaClass.simpleName}")
+    else Log.e(TAG, "Failed to publish background presence")
+}
+```
+
+Exception object tidak lagi di-pass ke Log sehingga tidak ada stack trace di release. Hanya exception class name yang di-log di debug builds. Koordinat GPS dan user data tidak terekspos.
+
+#### Fix 5: Release Build Code Obfuscation
+
+**File:** [build.gradle.kts](app/build.gradle.kts)
+
+Release build sebelumnya memiliki `isMinifyEnabled = false`, artinya R8/ProGuard code shrinking dan obfuscation mati total. APK release mengandung semua nama class, method, field, dan hardcoded string (API base URL, deeplink scheme, redirect URL) yang bisa dibaca dengan mudah via decompiler.
+
+**Before:**
+```kotlin
+release {
+    isMinifyEnabled = false
+    proguardFiles(
+        getDefaultProguardFile("proguard-android-optimize.txt"),
+        "proguard-rules.pro"
+    )
+}
+```
+
+**After:**
+```kotlin
+release {
+    isMinifyEnabled = true
+    isShrinkResources = true
+    proguardFiles(
+        getDefaultProguardFile("proguard-android-optimize.txt"),
+        "proguard-rules.pro"
+    )
+}
+```
+
+`isMinifyEnabled = true` mengaktifkan R8 untuk code shrinking, obfuscation (mengganti nama class/method dengan karakter pendek), dan optimization. `isShrinkResources = true` menghapus resource yang tidak digunakan. Ini mempersulit reverse engineering dan mengurangi ukuran APK.
+
+#### Fix 6: FileProvider Path Restriction
+
+**File:** [file_paths.xml](app/src/main/res/xml/file_paths.xml), [FamilyDetailScreen.kt](app/src/main/java/com/example/nayakaghanasubrata/feature/family/presentation/FamilyDetailScreen.kt), [MapToolsViewModel.kt](app/src/main/java/com/example/nayakaghanasubrata/feature/map/presentation/MapToolsViewModel.kt)
+
+FileProvider sebelumnya mengekspos seluruh cache directory (`path="."`) untuk shared QR dan CSV export, sehingga semua file di cache bisa diakses oleh aplikasi eksternal yang menerima URI permission grant.
+
+**Before (`file_paths.xml`):**
+```xml
+<cache-path name="shared_qr" path="." />
+<cache-path name="cache_exports" path="." />
+```
+
+**After (`file_paths.xml`):**
+```xml
+<cache-path name="shared_qr" path="shared_qr/" />
+<cache-path name="cache_exports" path="cache_exports/" />
+```
+
+File yang dibagikan sekarang ditulis ke subdirectory spesifik:
+- QR code → `cacheDir/shared_qr/nimons360_qr.png`
+- CSV export → `cacheDir/cache_exports/analytics_export.csv` dan `cacheDir/cache_exports/location_history_export.csv`
+
+Ini membatasi akses aplikasi penerima hanya ke file di subdirectory terkait, bukan seluruh cache.
+
+### Status Akhir
+
+Cleartext traffic tetap dimatikan di manifest. HttpLoggingInterceptor sekarang guarded dengan BuildConfig.DEBUG sehingga hanya aktif di debug builds. Log.e() di production juga guarded dengan BuildConfig.DEBUG. WebSocket raw payload logging diganti dengan metadata-only logging. Release build sekarang di-obfuscate dengan R8, making reverse engineering lebih sulit. FileProvider paths dibatasi ke subdirectory spesifik untuk mencegah akses ke file yang tidak relevan. Semua risiko security misconfiguration sekarang Low.
+
+---
+
+## M9: Insecure Data Storage
+
+### Status Sebelum
+
+Auth token disimpan dengan EncryptedSharedPreferences menggunakan AES-256 SIV/GCM, risiko Low. Room DB (SQLite) tidak terenkripsi dan menyimpan location history serta favorites, risiko Medium. Plain SharedPreferences menyimpan toggle preferences dan pin IDs, risiko Low. Backup rules sudah exclude session data tapi belum exclude Room DB, sehingga location history bisa ikut tersimpan di Google Drive backup.
+
+### Temuan Celah
+
+Room DB tidak terenkripsi sehingga location history bisa dibaca via rooted device file access di `/data/data/.../databases/`, ADB backup jika device Android di bawah 12, atau physical device extraction tools. Room DB juga tidak di-exclude dari backup sehingga location history bisa ikut tersimpan di Google Drive backup.
+
+### Fix
+
+#### Fix 1: Auth Token Storage dengan EncryptedSharedPreferences
+
+Token auth, expiry, dan data identitas inti disimpan dengan `EncryptedSharedPreferences` di [SessionManager.kt](app/src/main/java/com/example/nayakaghanasubrata/core/session/SessionManager.kt).
 
 ```kotlin
 return EncryptedSharedPreferences.create(
@@ -78,12 +429,72 @@ suspend fun saveSession(token: String, expiresAt: String) {
 }
 ```
 
-### 3. HTTPS enforcement
+---
 
-Sesuai asumsi bahwa server harus diperlakukan hati-hati, semua koneksi REST dan WebSocket diarahkan ke transport aman:
+#### Fix 2: Room DB Backup Exclusion
 
-- REST: `https://mad.labpro.hmif.dev`
-- WebSocket: `wss://mad.labpro.hmif.dev/ws/live`
+Tambahkan `<exclude domain="database">` ke `data_extraction_rules.xml` dan `backup_rules.xml`:
+
+**Sebelum (`data_extraction_rules.xml`):**
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- TODO: Use <include> and <exclude> to control what is backed up.
+        <include .../>
+        <exclude .../>
+        -->
+    </cloud-backup>
+    <!--
+    <device-transfer>
+        <include .../>
+        <exclude .../>
+    </device-transfer>
+    -->
+</data-extraction-rules>
+```
+
+**Sesudah (`data_extraction_rules.xml`):**
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="secure_session.xml" />
+        <exclude domain="file" path="datastore/session.preferences_pb" />
+        <exclude domain="database" path="family_local.db" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="secure_session.xml" />
+        <exclude domain="file" path="datastore/session.preferences_pb" />
+        <exclude domain="database" path="family_local.db" />
+    </device-transfer>
+</data-extraction-rules>
+```
+
+**Sebelum (`backup_rules.xml`):**
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="sharedpref" path="secure_session.xml" />
+    <exclude domain="file" path="datastore/session.preferences_pb" />
+</full-backup-content>
+```
+
+**Sesudah (`backup_rules.xml`):**
+```xml
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="sharedpref" path="secure_session.xml" />
+    <exclude domain="file" path="datastore/session.preferences_pb" />
+    <exclude domain="database" path="family_local.db" />
+</full-backup-content>
+```
+
+---
+
+#### Fix 3: HTTPS Enforcement
+
+Sesuai asumsi bahwa server harus diperlakukan hati-hati, semua koneksi REST dan WebSocket diarahkan ke transport aman. REST menggunakan `https://mad.labpro.hmif.dev`, WebSocket menggunakan `wss://mad.labpro.hmif.dev/ws/live`.
 
 Contoh dari [ApiClientFactory.kt](app/src/main/java/com/example/nayakaghanasubrata/core/network/ApiClientFactory.kt):
 
@@ -105,85 +516,22 @@ Manifest juga mematikan cleartext traffic:
     android:usesCleartextTraffic="false">
 ```
 
-### 4. Error handling tanpa membocorkan detail sensitif
+---
 
-Exception teknis dicatat ke Logcat, tetapi pesan ke user dibuat generik agar tidak mengekspos stack trace, detail backend, atau struktur request internal.
+#### Fix 4: Local File Storage
 
-Contoh:
-
-```kotlin
-Log.e(TAG, "AppViewModel request failed", throwable)
-feedbackMessage = "We couldn't finish that request right now. Please try again."
-```
-
-Untuk kasus session expired, aplikasi juga memaksa invalidasi session:
-
-```kotlin
-if (e.code() == 401) {
-    sessionManager.clearSession()
-    throw SessionExpiredException()
-}
-```
-
-## Analisis Risiko
-
-### M4: Insufficient Input/Output Validation
-
-Risiko:
-- Input kosong, terlalu panjang, atau berisi karakter tidak terduga dapat masuk ke login, update profile, create family, dan notification API.
-- Join code yang tidak difilter dapat mengirim payload kotor ke backend.
-
-Perbaikan:
-- Validasi format email kampus.
-- Validasi panjang dan pola nama family.
-- Validasi panjang pesan broadcast/greeting.
-- Sanitasi join code ke uppercase alfanumerik.
-
-Status:
-- Sudah diperbaiki di sisi client.
-- Risiko residual tetap ada bila client dimodifikasi secara manual, sehingga server-side validation tetap dibutuhkan pada sistem produksi.
-
-### M8: Security Misconfiguration
-
-Risiko:
-- Firebase dipasang tanpa plugin `google-services`, sehingga konfigurasi `google-services.json` tidak terproses benar.
-- Service background dan file sharing dapat terlalu terbuka jika manifest tidak dibatasi.
-- Cleartext traffic akan menurunkan jaminan keamanan transport.
-
-Perbaikan:
-- Menambahkan plugin Gradle `com.google.gms.google-services`.
-- Menambahkan `android:usesCleartextTraffic="false"`.
-- Menandai service internal sebagai `exported="false"`.
-- CSV export menggunakan `FileProvider`, bukan path file langsung.
-
-Contoh file terkait:
-- [build.gradle.kts](build.gradle.kts)
-- [app/build.gradle.kts](app/build.gradle.kts)
-- [AndroidManifest.xml](app/src/main/AndroidManifest.xml)
-- [file_paths.xml](app/src/main/res/xml/file_paths.xml)
-
-### M9: Insecure Data Storage
-
-Risiko:
-- Token auth dapat bocor jika disimpan plaintext.
-- File export analytics/history dan custom pin menambah data lokal yang tersimpan.
-
-Perbaikan:
-- Token dan data sensitif dipindah ke encrypted preferences.
-- Custom pin disimpan di direktori private aplikasi.
-- CSV export dibuat di `cacheDir`, sehingga tetap sandboxed sampai user benar-benar melakukan share.
-
-Contoh:
-
-```kotlin
-val file = File(appContext.cacheDir, "analytics_export.csv")
-```
+Custom pin disimpan di direktori private aplikasi:
 
 ```kotlin
 val directory = File(context.filesDir, "custom_pins").apply { mkdirs() }
 ```
 
-## Catatan Tambahan
+CSV export dibuat di `cacheDir`, sehingga tetap sandboxed sampai user benar-benar melakukan share:
 
-- Integrasi FCM sekarang menggunakan `google-services.json` di `app/` dan plugin `google-services`.
-- Notifikasi user dapat diaktif/nonaktifkan dari profile, dan state-nya disimpan lokal melalui [AppPreferencesRepository.kt](app/src/main/java/com/example/nayakaghanasubrata/core/preferences/AppPreferencesRepository.kt).
+```kotlin
+val file = File(appContext.cacheDir, "analytics_export.csv")
+```
+
+### Status Akhir
+
+EncryptedSharedPreferences tetap menggunakan AES-256 SIV/GCM untuk token JWT dan PII, risiko Low. Room DB (SQLite) tetap tidak terenkripsi untuk location history dan favorites, risiko Medium tapi accepted karena bukan data sensitif tingkat tinggi. Plain SharedPreferences untuk toggle prefs dan pin IDs tetap risiko Low. Backup rules sekarang exclude session dan database, risiko Low. Room DB di backup sekarang excluded, risiko Low.
