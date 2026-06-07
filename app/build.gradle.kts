@@ -9,13 +9,13 @@ plugins {
 android {
     namespace = "com.example.nayakaghanasubrata"
     compileSdk {
-        version = release(36)
+        version = release(35)
     }
 
     defaultConfig {
         applicationId = "com.labpro.mad"
-        minSdk = 24
-        targetSdk = 36
+        minSdk = 30
+        targetSdk = 35
         versionCode = 1
         versionName = "1.0"
 

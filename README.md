@@ -19,7 +19,7 @@ Nimons360-NGS is an Android mobile app for managing families and live location p
 
   <p>
     <img src="https://img.shields.io/badge/Kotlin-2.0.21-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white" alt="Kotlin"/>
-    <img src="https://img.shields.io/badge/Android-API%2024%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android"/>
+    <img src="https://img.shields.io/badge/Android-API%2030%2B-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android"/>
     <img src="https://img.shields.io/badge/Jetpack%20Compose-UI-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white" alt="Jetpack Compose"/>
     <img src="https://img.shields.io/badge/Retrofit-2.11.0-3E4348?style=for-the-badge" alt="Retrofit"/>
     <img src="https://img.shields.io/badge/OkHttp-4.12.0-3E4348?style=for-the-badge" alt="OkHttp"/>
@@ -113,9 +113,9 @@ Nimons360-NGS is an Android mobile app for managing families and live location p
 
 ### Requirements
 - Git (2.39+) to clone the repository
-- Android Studio (latest stable recommended) with Android SDK Platform 36 installed
+- Android Studio (latest stable recommended) with Android SDK Platform 35 installed
 - Java Development Kit (JDK) 11
-- Android device/emulator with minimum Android API 24
+- Android device/emulator with minimum Android API 30
 - Internet connection and location service enabled (for map and live presence features)
 
 ### Dependencies
@@ -142,7 +142,7 @@ Nimons360-NGS is an Android mobile app for managing families and live location p
 
 3. Open the project in Android Studio, then wait for Gradle Sync to finish.
 
-4. Make sure Android SDK Platform 36 is installed from Android Studio SDK Manager.
+4. Make sure Android SDK Platform 35 is installed from Android Studio SDK Manager.
 
 5. For Firebase Cloud Messaging, place the provided `google-services.json` inside `app/`.
 
