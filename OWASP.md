@@ -16,7 +16,7 @@ Selain analisis, bagian ini juga menunjukkan implementasi yang benar-benar diker
 | Praktik | Dilakukan di Section |
 |---------|---------------------|
 | Input validation pada form | M4: Fix 1-6 |
-| Penyimpanan data sensitif secara aman | M9: Fix 1-4 |
+| Penyimpanan data sensitif secara aman | M9: Fix 1-5 |
 | Penggunaan koneksi aman (HTTPS) | M9: Fix 3 |
 | Error handling tanpa ekspos informasi sensitif | M8: Fix 1-6 |
 
@@ -396,7 +396,11 @@ Auth token disimpan dengan EncryptedSharedPreferences menggunakan AES-256 SIV/GC
 
 ### Temuan Celah
 
-Room DB tidak terenkripsi sehingga location history bisa dibaca via rooted device file access di `/data/data/.../databases/`, ADB backup jika device Android di bawah 12, atau physical device extraction tools. Room DB juga tidak di-exclude dari backup sehingga location history bisa ikut tersimpan di Google Drive backup.
+Room DB tidak terenkripsi sehingga location history bisa dibaca via rooted device file access di `/data/data/.../databases/`, ADB backup jika device Android di bawah 12, atau physical device extraction tools.
+
+![Room DB tidak terenkripsi terlihat di DB Browser for SQLite](docs/foto_aplikasi/room_db_unencrypted.png)
+
+Room DB juga tidak di-exclude dari backup sehingga location history bisa ikut tersimpan di Google Drive backup. Keduanya sudah diatasi: Room DB sekarang terenkripsi dengan SQLCipher (Fix 5) dan di-exclude dari backup (Fix 2).
 
 ### Fix
 
@@ -528,6 +532,70 @@ CSV export dibuat di `cacheDir`, sehingga tetap sandboxed sampai user benar-bena
 val file = File(appContext.cacheDir, "analytics_export.csv")
 ```
 
+---
+
+#### Fix 5: Room DB Encryption dengan SQLCipher
+
+Room DB (`family_local.db`) sebelumnya tidak terenkripsi, sehingga location history, favorite locations, marked locations, dan foto bisa dibaca langsung dari file SQLite di `/data/data/.../databases/` pada rooted device atau melalui physical extraction tools.
+
+Enkripsi diimplementasikan menggunakan SQLCipher (`net.zetetic:android-database-sqlcipher`) dengan passphrase 256-bit yang di-generate secara acak dan disimpan di `EncryptedSharedPreferences` (AES-256 SIV/GCM), sehingga passphrase terlindungi oleh Android Keystore.
+
+**File:** [DatabaseEncryptionHelper.kt](app/src/main/java/com/example/nayakaghanasubrata/core/database/DatabaseEncryptionHelper.kt)
+
+```kotlin
+object DatabaseEncryptionHelper {
+    private const val PREFS_NAME = "db_encryption_prefs"
+    private const val DB_PASSPHRASE_KEY = "db_passphrase_hex"
+    private const val PASSPHRASE_LENGTH = 32
+
+    fun getSupportFactory(context: Context): SupportFactory {
+        val passphrase = getOrCreatePassphrase(context.applicationContext)
+        val passphraseBytes = passphrase.toByteArray(Charsets.UTF_8)
+        return SupportFactory(passphraseBytes)
+    }
+
+    private fun getOrCreatePassphrase(context: Context): String {
+        val prefs = createEncryptedPrefs(context)
+        val existing = prefs.getString(DB_PASSPHRASE_KEY, null)
+        if (existing != null) return existing
+
+        val bytes = ByteArray(PASSPHRASE_LENGTH)
+        SecureRandom().nextBytes(bytes)
+        val hex = bytes.joinToString("") { "%02x".format(it) }
+
+        prefs.edit().putString(DB_PASSPHRASE_KEY, hex).apply()
+        return hex
+    }
+}
+```
+
+**File:** [FamilyLocalDatabase.kt](app/src/main/java/com/example/nayakaghanasubrata/feature/family/data/local/FamilyLocalDatabase.kt)
+
+```kotlin
+Room.databaseBuilder(
+    context.applicationContext,
+    FamilyLocalDatabase::class.java,
+    "family_local.db",
+).openHelperFactory(DatabaseEncryptionHelper.getSupportFactory(context))
+    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+    .fallbackToDestructiveMigration()
+    .build()
+```
+
+Passphrase di-generate sekali saat pertama kali database dibuka, kemudian disimpan di `EncryptedSharedPreferences` yang di-backup oleh Android Keystore. Pada pembukaan database berikutnya, passphrase yang sama diambil dari storage dan digunakan untuk mendekripsi. File database lama (plaintext) akan otomatis di-wipe oleh `fallbackToDestructiveMigration()` karena tidak bisa dibuka dengan SQLCipher.
+
+![Room DB terenkripsi — header sudah tidak SQLite format](docs/foto_aplikasi/room_db_encrypted.png)
+
+**Bukti enkripsi:** 256 byte pertama file DB menunjukkan ciphertext acak (`FF FE 16 00 7A...`), bukan header SQLite `53 71 6C 69 74 65 20 66 6F 72 6D 61 74 20 33 00` (`SQLite format 3\0`). File tidak bisa dibaca tanpa passphrase SQLCipher.
+
+![Dump kode fungsi enkripsi database](docs/foto_aplikasi/room_db_dump_encrypt_function.png)
+
+Fungsi `dumpTables()` pada `FamilyLocalDatabase.kt` digunakan untuk memverifikasi bahwa data di dalam Room DB dapat dibaca oleh aplikasi setelah dienkripsi. Fungsi ini melakukan query `SELECT *` pada setiap tabel (`pinned_families`, `favorite_locations`, `location_history`, `marked_locations`, `location_photos`) dan mencetak hasilnya ke logcat. Jika enkripsi berhasil, fungsi ini akan mengembalikan data yang terbaca karena aplikasi memiliki passphrase yang benar. Jika enkripsi gagal atau passphrase salah, query akan menghasilkan error atau data kosong.
+
+![Logcat eksekusi fungsi enkripsi database](docs/foto_aplikasi/room_db_envrypt_function_execution.png)
+
+Logcat di atas menunjukkan hasil eksekusi `dumpTables()` setelah database dienkripsi. Terlihat bahwa semua tabel berhasil di-query dan data ditampilkan dengan benar (misalnya `location_history` menampilkan 19 baris data koordinat). Ini membuktikan bahwa: (1) enkripsi SQLCipher berjalan dengan baik, (2) passphrase berhasil di-generate dan disimpan di `EncryptedSharedPreferences`, dan (3) aplikasi dapat mendekripsi dan membaca data secara normal melalui fungsi `getSupportFactory()`.
+
 ### Status Akhir
 
-EncryptedSharedPreferences tetap menggunakan AES-256 SIV/GCM untuk token JWT dan PII, risiko Low. Room DB (SQLite) tetap tidak terenkripsi untuk location history dan favorites, risiko Medium tapi accepted karena bukan data sensitif tingkat tinggi. Plain SharedPreferences untuk toggle prefs dan pin IDs tetap risiko Low. Backup rules sekarang exclude session dan database, risiko Low. Room DB di backup sekarang excluded, risiko Low.
+EncryptedSharedPreferences tetap menggunakan AES-256 SIV/GCM untuk token JWT dan PII, risiko Low. Room DB sekarang terenkripsi dengan SQLCipher menggunakan passphrase 256-bit yang disimpan di EncryptedSharedPreferences (dilindungi Android Keystore), risiko Low. Plain SharedPreferences untuk toggle prefs dan pin IDs tetap risiko Low. Backup rules sekarang exclude session dan database, risiko Low. Room DB di backup sekarang excluded, risiko Low.
