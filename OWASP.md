@@ -19,14 +19,91 @@ Selain analisis, bagian ini juga menunjukkan implementasi yang benar-benar diker
 | Penyimpanan data sensitif secara aman | M9: Fix 1-4 |
 | Penggunaan koneksi aman (HTTPS) | M9: Fix 3 |
 | Error handling tanpa ekspos informasi sensitif | M8: Fix 1-6 |
+| Rate limiting login berbasis device | M3: Fix 1 |
 
 ### Analisis Risiko
 
 | Vulnerability | Section |
 |---------------|---------|
+| M3: Insufficient Authentication / Authorization | M3 |
 | M4: Insufficient Input/Output Validation | M4 |
 | M8: Security Misconfiguration | M8 |
 | M9: Insecure Data Storage | M9 |
+
+---
+
+## M3: Insufficient Authentication / Authorization
+
+### Fix 1: Login Rate Limiting Berbasis Device
+
+#### Status Sebelum
+
+Sebelum perbaikan, endpoint login dapat dipanggil berulang kali dari aplikasi tanpa pembatasan jumlah percobaan. Validasi lokal hanya memastikan email berbentuk email kampus dan password tidak kosong, tetapi aplikasi belum menyimpan jumlah percobaan login gagal.
+
+Jika user memasukkan email/password yang salah berkali-kali, aplikasi tetap akan mengirim request ke `/api/login` selama device masih online. Tidak ada cooldown, lockout, atau mekanisme lokal untuk menghentikan percobaan brute force dari device yang sama.
+
+#### Temuan Celah
+
+Kondisi tersebut berkaitan dengan M3: Insecure Authentication/Authorization karena flow autentikasi belum memiliki kontrol anti-abuse pada sisi client. Tanpa rate limiting, attacker yang menggunakan aplikasi normal dapat melakukan percobaan password berulang terhadap satu akun atau banyak akun.
+
+Dampaknya adalah peningkatan risiko brute force dan credential stuffing. Selain itu, request login yang terus dikirim juga dapat membebani backend. Walaupun server tetap menjadi tempat utama untuk enforce authentication security, aplikasi client juga perlu mengurangi kemungkinan abuse sesuai asumsi tugas bahwa server diperlakukan tidak sepenuhnya aman.
+
+#### Prinsip yang Diterapkan
+
+Rate limiting diterapkan secara device-based. Aplikasi menyimpan jumlah kegagalan login dan waktu lockout pada storage lokal device. Setelah 5 kali gagal login karena kredensial salah, device tersebut diblokir dari percobaan login selama 20 menit.
+
+Hanya kegagalan kredensial dari server (`401 Unauthorized`) yang dihitung sebagai failed attempt. Error validasi lokal seperti email tidak valid atau password kosong tidak menambah counter. Error jaringan dan server error juga tidak dihitung, karena bukan bukti brute force credential. Jika login berhasil, counter di-reset.
+
+Mekanisme ini dibuat sebagai defense-in-depth di sisi client. Risiko residual tetap ada karena client Android dapat dimodifikasi, sehingga rate limiting berbasis IP, account, atau global tetap harus diterapkan di backend/API gateway untuk sistem produksi.
+
+#### Fix
+
+Implementasi terdapat pada [LoginRateLimiter.kt](app/src/main/java/com/example/nayakaghanasubrata/feature/auth/data/LoginRateLimiter.kt) dan dipasang pada flow login di [AppViewModel.kt](app/src/main/java/com/example/nayakaghanasubrata/app/AppViewModel.kt).
+
+Konfigurasi jumlah percobaan dan durasi lockout:
+
+```kotlin
+private const val MAX_FAILED_ATTEMPTS = 5
+private const val LOCKOUT_DURATION_MS = 20 * 60 * 1000L
+```
+
+Sebelum request login dikirim ke `/api/login`, aplikasi mengecek apakah device masih berada dalam periode lockout:
+
+```kotlin
+val rateLimitState = loginRateLimiter.currentState()
+if (rateLimitState.isLocked) {
+    _uiState.update {
+        it.copy(feedbackMessage = loginLockoutMessage(rateLimitState.remainingMillis))
+    }
+    return
+}
+```
+
+Ketika login gagal karena kredensial salah, aplikasi mencatat failed attempt. Jika jumlah gagal mencapai batas, aplikasi langsung mengaktifkan lockout:
+
+```kotlin
+val invalidCredentials = isInvalidCredentials(throwable)
+val feedbackMessage = if (invalidCredentials) {
+    val updatedRateLimitState = loginRateLimiter.recordFailedAttempt()
+    if (updatedRateLimitState.isLocked) {
+        loginLockoutMessage(updatedRateLimitState.remainingMillis)
+    } else {
+        "Email atau password salah. Sisa kesempatan: ${updatedRateLimitState.remainingAttempts}."
+    }
+} else {
+    resolveLoginErrorMessage(throwable)
+}
+```
+
+Jika login berhasil, state rate limiter dihapus supaya user yang sudah berhasil autentikasi tidak tetap terkena sisa percobaan gagal sebelumnya:
+
+```kotlin
+loginRateLimiter.reset()
+```
+
+### Status akhir
+
+risiko brute force dari aplikasi normal berkurang karena percobaan login berulang dibatasi di sisi device. Percobaan ke-6 setelah 5 kali kegagalan tidak lagi memanggil endpoint `/api/login`, melainkan langsung menampilkan pesan lockout dengan sisa waktu tunggu.
 
 ---
 
@@ -94,7 +171,7 @@ Join code dibatasi ke karakter aman dan panjang tepat 6:
 val sanitized = value.uppercase().filter { it.isLetterOrDigit() }.take(6)
 ```
 
-#### Fix 5: Deeplink Sanitization + familyId Validation
+#### Fix 1: Deeplink Sanitization + familyId Validation
 
 **File:** [MainActivity.kt](app/src/main/java/com/example/nayakaghanasubrata/MainActivity.kt)
 
@@ -161,7 +238,7 @@ fun openJoinDialog() {
 
 Lapisan tambahan sanitasi di `openJoinDialog` sebagai defense-in-depth, sehingga jika ada codepath lain yang mengisi `pendingDeepLinkJoinCode`, code tetap tersanitasi saat dialog dibuka.
 
-#### Fix 6: Remote Image URL Domain Validation (SSRF Prevention)
+#### Fix 2: Remote Image URL Domain Validation (SSRF Prevention)
 
 **File:** [FamilyDetailScreen.kt](app/src/main/java/com/example/nayakaghanasubrata/feature/family/presentation/FamilyDetailScreen.kt) dan [AppRoot.kt](app/src/main/java/com/example/nayakaghanasubrata/app/AppRoot.kt)
 
