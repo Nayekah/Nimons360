@@ -24,7 +24,10 @@ Nimons360-NGS is an Android mobile app for managing families and live location p
     <img src="https://img.shields.io/badge/Retrofit-2.11.0-3E4348?style=for-the-badge" alt="Retrofit"/>
     <img src="https://img.shields.io/badge/OkHttp-4.12.0-3E4348?style=for-the-badge" alt="OkHttp"/>
     <img src="https://img.shields.io/badge/Room-2.6.1-1B5E20?style=for-the-badge" alt="Room"/>
+    <img src="https://img.shields.io/badge/Firebase%20Messaging-BOM%2034.0.0-FFCA28?style=for-the-badge&logo=firebase&logoColor=black" alt="Firebase Messaging"/>
     <img src="https://img.shields.io/badge/osmdroid-6.1.18-2E7D32?style=for-the-badge" alt="osmdroid"/>
+    <img src="https://img.shields.io/badge/SQLCipher-4.5.4-455A64?style=for-the-badge" alt="SQLCipher"/>
+    <img src="https://img.shields.io/badge/ZXing-3.5.3-1565C0?style=for-the-badge" alt="ZXing"/>
     <img src="https://img.shields.io/badge/WebSocket-Real--time-1565C0?style=for-the-badge" alt="WebSocket"/>
   </p>
 </div>
@@ -124,12 +127,17 @@ Nimons360-NGS is an Android mobile app for managing families and live location p
 
 ### Dependencies
 - **Build tools**: Android Gradle Plugin `8.13.2`, Gradle Wrapper `8.13`
-- **Language/runtime**: Kotlin `2.0.21`, Kotlin Coroutines `1.9.0`
-- **UI**: Jetpack Compose BOM `2024.09.00`, Material 3, Navigation Compose
-- **Networking**: Retrofit `2.11.0`, Gson Converter, OkHttp `4.12.0`
-- **Local storage**: Room `2.6.1`, DataStore Preferences `1.1.1`
+- **Language/runtime**: Kotlin `2.0.21`, Kotlin Coroutines Android `1.9.0`
+- **AndroidX core/lifecycle**: Core KTX `1.16.0`, Lifecycle Runtime/ViewModel/Service `2.9.4`, Activity Compose `1.10.1`
+- **UI**: Jetpack Compose BOM `2024.09.00`, Compose UI/Graphics/ViewBinding/Tooling Preview, Compose Material, Material 3, Material 3 Adaptive Navigation Suite, AppCompat `1.6.1`, Material Components `1.11.0`, Fragment KTX `1.6.2`, SwipeRefreshLayout `1.1.0`
+- **Navigation**: Navigation Compose `2.8.9`
+- **Networking**: Retrofit `2.11.0`, Gson Converter, OkHttp `4.12.0`, OkHttp Logging Interceptor
+- **Local storage**: Room `2.6.1`, DataStore Preferences `1.1.1`, SQLCipher `4.5.4`, AndroidX SQLite KTX `2.4.0`
 - **Map & location**: osmdroid `6.1.18`, Google Play Services Location `21.0.1`
 - **Security**: AndroidX Security Crypto `1.0.0`
+- **Messaging**: Firebase Cloud Messaging with Firebase BOM `34.0.0` and Google Services plugin `4.4.4`
+- **QR/barcode**: ZXing Core `3.5.3`
+- **Testing**: JUnit `4.13.2`, AndroidX JUnit `1.3.0`, Espresso Core `3.7.0`, Compose UI Test JUnit4/Manifest
 
 <br/>
 
