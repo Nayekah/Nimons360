@@ -15,6 +15,7 @@ import com.example.nayakaghanasubrata.core.network.UserDto
 import com.example.nayakaghanasubrata.core.preferences.AppPreferencesRepository
 import com.example.nayakaghanasubrata.core.session.SessionManager
 import com.example.nayakaghanasubrata.feature.auth.data.AuthRepository
+import com.example.nayakaghanasubrata.feature.auth.data.LoginRateLimiter
 import com.example.nayakaghanasubrata.feature.map.background.PresenceSyncCoordinator
 import com.example.nayakaghanasubrata.feature.notification.data.NotificationSubscriptionCoordinator
 import com.example.nayakaghanasubrata.feature.profile.data.ProfileRepository
@@ -76,6 +77,7 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
 
     private val sessionManager = SessionManager(application.applicationContext)
     private val authRepository = AuthRepository(sessionManager)
+    private val loginRateLimiter = LoginRateLimiter(application.applicationContext)
     private val profileRepository = ProfileRepository(sessionManager)
     private val networkMonitor = NetworkMonitor(application.applicationContext)
     private val preferencesRepository = AppPreferencesRepository(application.applicationContext)
@@ -116,11 +118,24 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
             return
         }
 
+        val rateLimitState = loginRateLimiter.currentState()
+        if (rateLimitState.isLocked) {
+            _uiState.update {
+                it.copy(
+                    emailInputError = null,
+                    passwordInputError = null,
+                    feedbackMessage = loginLockoutMessage(rateLimitState.remainingMillis),
+                )
+            }
+            return
+        }
+
         viewModelScope.launch {
             _uiState.update { it.copy(loading = true, feedbackMessage = null) }
             runCatching {
                 authRepository.login(email = email, password = password)
             }.onSuccess { user ->
+                loginRateLimiter.reset()
                 PresenceSyncCoordinator.sync(getApplication())
                 _uiState.update {
                     it.copy(
@@ -137,12 +152,23 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             }.onFailure { throwable ->
+                val invalidCredentials = isInvalidCredentials(throwable)
+                val feedbackMessage = if (invalidCredentials) {
+                    val updatedRateLimitState = loginRateLimiter.recordFailedAttempt()
+                    if (updatedRateLimitState.isLocked) {
+                        loginLockoutMessage(updatedRateLimitState.remainingMillis)
+                    } else {
+                        "Email atau password salah. Sisa kesempatan: ${updatedRateLimitState.remainingAttempts}."
+                    }
+                } else {
+                    resolveLoginErrorMessage(throwable)
+                }
                 _uiState.update {
                     it.copy(
                         loading = false,
-                        emailInputError = "Email atau password salah.",
-                        passwordInputError = "Email atau password salah.",
-                        feedbackMessage = resolveLoginErrorMessage(throwable),
+                        emailInputError = if (invalidCredentials) "Email atau password salah." else null,
+                        passwordInputError = if (invalidCredentials) "Email atau password salah." else null,
+                        feedbackMessage = feedbackMessage,
                     )
                 }
             }
@@ -491,12 +517,21 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun resolveLoginErrorMessage(throwable: Throwable): String {
-        return if (throwable is HttpException && throwable.code() == 401) {
+        return if (isInvalidCredentials(throwable)) {
             "Email atau password salah. Silakan coba lagi."
         } else {
             Log.e(TAG, "Login failed", throwable)
             "Login failed. Please try again."
         }
+    }
+
+    private fun isInvalidCredentials(throwable: Throwable): Boolean {
+        return throwable is HttpException && throwable.code() == 401
+    }
+
+    private fun loginLockoutMessage(remainingMillis: Long): String {
+        val minutes = ((remainingMillis + MILLIS_PER_MINUTE - 1) / MILLIS_PER_MINUTE).coerceAtLeast(1)
+        return "Terlalu banyak percobaan gagal. Coba lagi dalam $minutes menit."
     }
 
     private fun isOnline(): Boolean = uiState.value.networkStatus.isConnected
@@ -540,5 +575,6 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
         private const val TAG = "AppViewModel"
         private const val MAX_PROFILE_PHOTO_BYTES = 500 * 1024
         private const val MAX_PROFILE_PHOTO_SIDE_PX = 1024
+        private const val MILLIS_PER_MINUTE = 60 * 1000L
     }
 }

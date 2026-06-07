@@ -125,6 +125,18 @@ if (e.code() == 401) {
 }
 ```
 
+### 5. Rate limiting login berbasis device
+
+Login dilindungi dengan pembatasan percobaan gagal di sisi device. Setelah 5 kali salah email/password, aplikasi akan memblokir percobaan login dari device tersebut selama 20 menit tanpa memanggil endpoint `/api/login`.
+
+Implementasi terdapat pada [LoginRateLimiter.kt](app/src/main/java/com/example/nayakaghanasubrata/feature/auth/data/LoginRateLimiter.kt) dan dipasang pada [AppViewModel.kt](app/src/main/java/com/example/nayakaghanasubrata/app/AppViewModel.kt).
+
+
+
+Hanya kegagalan kredensial (`401 Unauthorized`) yang dihitung sebagai failed attempt. Error jaringan, server error, email tidak valid, dan password kosong tidak menambah counter. Jika login berhasil, counter di-reset.
+
+Catatan: mekanisme ini adalah mitigasi client-side berbasis device. Rate limiting berbasis IP dan proteksi terhadap client yang dimodifikasi tetap harus dilakukan di backend/API gateway pada sistem produksi.
+
 ## Analisis Risiko
 
 ### M4: Insufficient Input/Output Validation
