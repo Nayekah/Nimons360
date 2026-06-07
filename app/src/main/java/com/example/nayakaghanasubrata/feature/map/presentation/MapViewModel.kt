@@ -16,8 +16,9 @@ import com.example.nayakaghanasubrata.core.session.SessionManager
 import com.example.nayakaghanasubrata.core.websocket.WebSocketManager
 import com.example.nayakaghanasubrata.feature.family.data.FamilyRepository
 import com.example.nayakaghanasubrata.feature.map.background.PresenceSyncCoordinator
-import com.example.nayakaghanasubrata.feature.map.data.local.FavoriteLocationRepository
 import com.example.nayakaghanasubrata.feature.map.data.local.LocationHistoryRepository
+import com.example.nayakaghanasubrata.feature.map.data.local.MarkedLocationEntity
+import com.example.nayakaghanasubrata.feature.map.data.local.MarkedLocationRepository
 import com.example.nayakaghanasubrata.feature.notification.data.NotificationRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -37,7 +39,7 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
     private val sessionManager = SessionManager(context)
     private val wsManager = WebSocketManager.getInstance()
     private val familyRepository = FamilyRepository(sessionManager)
-    private val favoriteLocationRepository = FavoriteLocationRepository(context)
+    private val markedLocationRepository = MarkedLocationRepository(context)
     private val locationHistoryRepository = LocationHistoryRepository(context)
     private val batteryStatusMonitor = BatteryStatusMonitor(context)
     private val networkMonitor = NetworkMonitor(context)
@@ -60,9 +62,15 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
     var currentUserProfileImageVersion: String? = null
     var token: String? = null
 
+    var draftName: String = ""
+    var draftDescription: String = ""
+    var draftLat: Double? = null
+    var draftLng: Double? = null
+    val draftPhotoPaths = mutableListOf<String>()
+
     init {
         loadFamilyChips()
-        loadFavoriteLocations()
+        observeMarkedLocations()
         observePresenceUpdates()
         startStaleCleanup()
         observeBatteryStatus()
@@ -168,63 +176,93 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
         }
     }
 
-    fun addFavoriteLocation(
-        criteria: String,
+    fun addMarkedLocation(
         name: String,
         description: String,
         latitude: Double,
         longitude: Double,
+        photoPaths: List<String>,
     ) {
         viewModelScope.launch {
             try {
-                favoriteLocationRepository.insert(
-                    criteria = criteria,
+                markedLocationRepository.insertLocation(
                     name = name,
                     description = description,
                     latitude = latitude,
                     longitude = longitude,
+                    photoPaths = photoPaths,
                 )
-                loadFavoriteLocations()
+                clearMarkDraft()
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to insert favorite location", e)
+                Log.e(TAG, "Failed to insert marked location", e)
             }
         }
     }
 
-    fun updateFavoriteLocation(
+    fun updateMarkedLocation(
         id: Long,
-        criteria: String,
         name: String,
         description: String,
         latitude: Double,
         longitude: Double,
+        createdAt: Long,
+        photoPaths: List<String>,
     ) {
         viewModelScope.launch {
             try {
-                favoriteLocationRepository.update(
-                    id = id,
-                    criteria = criteria,
-                    name = name,
-                    description = description,
-                    latitude = latitude,
-                    longitude = longitude,
+                markedLocationRepository.updateLocation(
+                    location = MarkedLocationEntity(
+                        id = id,
+                        name = name,
+                        description = description,
+                        latitude = latitude,
+                        longitude = longitude,
+                        createdAt = createdAt,
+                    ),
+                    photoPaths = photoPaths,
                 )
-                loadFavoriteLocations()
+                clearMarkDraft()
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to update favorite location", e)
+                Log.e(TAG, "Failed to update marked location", e)
             }
         }
     }
 
-    fun removeFavoriteLocation(id: Long) {
+    fun removeMarkedLocation(location: MarkedLocation) {
         viewModelScope.launch {
             try {
-                favoriteLocationRepository.deleteById(id)
-                loadFavoriteLocations()
+                markedLocationRepository.deleteLocation(
+                    MarkedLocationEntity(
+                        id = location.id,
+                        name = location.name,
+                        description = location.description,
+                        latitude = location.latitude,
+                        longitude = location.longitude,
+                        createdAt = location.createdAt,
+                    )
+                )
             } catch (e: Exception) {
-                Log.e(TAG, "Failed to delete favorite location", e)
+                Log.e(TAG, "Failed to delete marked location", e)
             }
         }
+    }
+
+    suspend fun getPhotosForLocation(locationId: Long): List<LocationPhoto> {
+        return markedLocationRepository.getPhotosForLocation(locationId).map { photo ->
+            LocationPhoto(
+                id = photo.id,
+                locationId = photo.locationId,
+                filePath = photo.filePath,
+            )
+        }
+    }
+
+    fun clearMarkDraft() {
+        draftName = ""
+        draftDescription = ""
+        draftLat = null
+        draftLng = null
+        draftPhotoPaths.clear()
     }
 
     fun initSession() {
@@ -301,23 +339,24 @@ class MapViewModel(application: Application) : AndroidViewModel(application), Se
         }
     }
 
-    private fun loadFavoriteLocations() {
+    private fun observeMarkedLocations() {
         viewModelScope.launch {
-            try {
-                val favorites = favoriteLocationRepository.getAll().map { entity ->
-                    FavoriteLocation(
-                        id = entity.id,
-                        criteria = entity.criteria,
-                        name = entity.name,
-                        description = entity.description,
-                        latitude = entity.latitude,
-                        longitude = entity.longitude,
-                    )
+            markedLocationRepository.getAllLocations()
+                .map { locations ->
+                    locations.map { entity ->
+                        MarkedLocation(
+                            id = entity.id,
+                            name = entity.name,
+                            description = entity.description,
+                            latitude = entity.latitude,
+                            longitude = entity.longitude,
+                            createdAt = entity.createdAt,
+                        )
+                    }
                 }
-                _uiState.update { it.copy(favoriteLocations = favorites) }
-            } catch (e: Exception) {
-                Log.e(TAG, "Failed to load favorite locations", e)
-            }
+                .collectLatest { locations ->
+                    _uiState.update { it.copy(markedLocations = locations) }
+                }
         }
     }
 

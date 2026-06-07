@@ -10,16 +10,26 @@ import com.example.nayakaghanasubrata.feature.map.data.local.FavoriteLocationDao
 import com.example.nayakaghanasubrata.feature.map.data.local.FavoriteLocationEntity
 import com.example.nayakaghanasubrata.feature.map.data.local.LocationHistoryDao
 import com.example.nayakaghanasubrata.feature.map.data.local.LocationHistoryEntity
+import com.example.nayakaghanasubrata.feature.map.data.local.LocationPhotoEntity
+import com.example.nayakaghanasubrata.feature.map.data.local.MarkedLocationDao
+import com.example.nayakaghanasubrata.feature.map.data.local.MarkedLocationEntity
 
 @Database(
-    entities = [PinnedFamilyEntity::class, FavoriteLocationEntity::class, LocationHistoryEntity::class],
-    version = 3,
+    entities = [
+        PinnedFamilyEntity::class,
+        FavoriteLocationEntity::class,
+        LocationHistoryEntity::class,
+        MarkedLocationEntity::class,
+        LocationPhotoEntity::class,
+    ],
+    version = 4,
     exportSchema = false,
 )
 abstract class FamilyLocalDatabase : RoomDatabase() {
     abstract fun pinnedFamilyDao(): PinnedFamilyDao
     abstract fun favoriteLocationDao(): FavoriteLocationDao
     abstract fun locationHistoryDao(): LocationHistoryDao
+    abstract fun markedLocationDao(): MarkedLocationDao
 
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -54,6 +64,32 @@ abstract class FamilyLocalDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS marked_locations (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        name TEXT NOT NULL,
+                        description TEXT NOT NULL,
+                        latitude REAL NOT NULL,
+                        longitude REAL NOT NULL,
+                        createdAt INTEGER NOT NULL
+                    )
+                    """.trimIndent()
+                )
+                database.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS location_photos (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        locationId INTEGER NOT NULL,
+                        filePath TEXT NOT NULL
+                    )
+                    """.trimIndent()
+                )
+            }
+        }
+
         @Volatile
         private var instance: FamilyLocalDatabase? = null
 
@@ -63,7 +99,7 @@ abstract class FamilyLocalDatabase : RoomDatabase() {
                     context.applicationContext,
                     FamilyLocalDatabase::class.java,
                     "family_local.db",
-                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                ).addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                     .fallbackToDestructiveMigration()
                     .build()
                     .also { instance = it }
