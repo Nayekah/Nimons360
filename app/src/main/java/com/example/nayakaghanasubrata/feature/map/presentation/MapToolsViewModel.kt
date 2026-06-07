@@ -82,7 +82,8 @@ class MapToolsViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             runCatching {
                 val summary = uiState.value.analytics ?: LocationAnalyticsCalculator.buildSummary(historyRepository.getAll())
-                val file = File(appContext.cacheDir, "analytics_export.csv")
+                val dir = File(appContext.cacheDir, "cache_exports").apply { mkdirs() }
+                val file = File(dir, "analytics_export.csv")
                 file.writeText(buildAnalyticsCsv(summary))
                 file.absolutePath
             }.onSuccess { path ->
@@ -96,7 +97,8 @@ class MapToolsViewModel(application: Application) : AndroidViewModel(application
     fun exportHistoryCsv() {
         viewModelScope.launch {
             runCatching {
-                val file = File(appContext.cacheDir, "location_history_export.csv")
+                val dir = File(appContext.cacheDir, "cache_exports").apply { mkdirs() }
+                val file = File(dir, "location_history_export.csv")
                 file.writeText(buildHistoryCsv())
                 file.absolutePath
             }.onSuccess { path ->
