@@ -23,8 +23,9 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Nimons360NGS"
         android:usesCleartextTraffic="false">
-        <activity
+<activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize"
             android:exported="true"
             android:label="@string/app_name"
             android:theme="@style/Theme.Nimons360NGS">

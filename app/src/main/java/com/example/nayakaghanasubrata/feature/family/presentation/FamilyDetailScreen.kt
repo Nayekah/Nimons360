@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -304,11 +303,9 @@ fun FamilyDetailScreen(
 
     Column(
         modifier = Modifier
-            .fillMaxSize()
             .background(Color(0xFFF6F9FC))
             .verticalScroll(rememberScrollState())
-            .padding(bottom = 20.dp)
-            .navigationBarsPadding(),
+            .padding(bottom = 28.dp),
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -719,6 +716,12 @@ private fun FamilyInfoPanel(
 ) {
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
+
+    SectionLabel(
+        title = "Invite your family",
+        subtitle = "Use this code to join"
+    )
+    Spacer(modifier = Modifier.height(12.dp))
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
