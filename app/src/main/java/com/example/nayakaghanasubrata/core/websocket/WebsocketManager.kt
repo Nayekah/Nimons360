@@ -115,7 +115,7 @@ class WebSocketManager private constructor() {
                     }
                 }
             } catch (e: Exception) {
-                if (BuildConfig.DEBUG) Log.e(TAG, "Failed to parse WS message, type=$type, size=${text.length}: ${e.javaClass.simpleName}")
+                if (BuildConfig.DEBUG) Log.e(TAG, "Failed to parse WS message, size=${text.length}: ${e.javaClass.simpleName}")
                 else Log.e(TAG, "Failed to parse WS message")
             }
         }

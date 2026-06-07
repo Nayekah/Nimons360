@@ -42,6 +42,7 @@ android {
     buildFeatures {
         compose = true
         viewBinding = true
+        buildConfig = true
     }
 }
 
@@ -69,6 +70,8 @@ dependencies {
     implementation(libs.okhttp.logging.interceptor)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
+    implementation(libs.sqlcipher)
+    implementation(libs.androidx.sqlite.ktx)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
     ksp(libs.androidx.room.compiler)

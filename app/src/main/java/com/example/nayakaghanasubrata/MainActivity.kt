@@ -10,6 +10,7 @@ import com.example.nayakaghanasubrata.app.AppViewModel
 import com.example.nayakaghanasubrata.app.Nimons360NGSApp
 import com.example.nayakaghanasubrata.core.notification.AppNotificationHelper
 import com.example.nayakaghanasubrata.core.ui.theme.Nimons360NGSTheme
+// import com.example.nayakaghanasubrata.feature.family.data.local.FamilyLocalDatabase
 import com.example.nayakaghanasubrata.feature.family.presentation.FamilyViewModel
 import com.example.nayakaghanasubrata.feature.map.background.PresenceSyncCoordinator
 import com.example.nayakaghanasubrata.feature.map.presentation.MapToolsViewModel
@@ -39,6 +40,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
         handleDeepLink(intent)
+        // if (intent?.getBooleanExtra("dump_db", false) == true) {
+        //     FamilyLocalDatabase.dumpTables(this)
+        // }
     }
 
     override fun onNewIntent(intent: Intent) {
