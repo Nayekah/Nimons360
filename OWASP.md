@@ -1,11 +1,11 @@
-# OWASP Mobile Top 10 (2024) - Security Analysis & Remediation
+# OWASP 
 
-Dokumen ini melengkapi requirement OWASP di `specs.md`, khususnya:
+Dokumen ini melengkapi requirement OWASP khususnya pada:
 - M4: Insufficient Input/Output Validation
 - M8: Security Misconfiguration
 - M9: Insecure Data Storage
 
-Selain analisis, bagian ini juga menunjukkan implementasi yang benar-benar dipasang di kode.
+Selain analisis, bagian ini juga menunjukkan implementasi yang benar-benar dikerjakan pada source code perangkat lunak.
 
 ---
 
@@ -15,13 +15,10 @@ Selain analisis, bagian ini juga menunjukkan implementasi yang benar-benar dipas
 
 | Praktik | Dilakukan di Section |
 |---------|---------------------|
-| Input validation pada form | M4: Fix 1-5 |
-| Validasi domain remote image URL (SSRF prevention) | M4: Fix 6 |
-| Penyimpanan data sensitif secara aman | M9: Fix 1 |
+| Input validation pada form | M4: Fix 1-6 |
+| Penyimpanan data sensitif secara aman | M9: Fix 1-4 |
 | Penggunaan koneksi aman (HTTPS) | M9: Fix 3 |
-| Error handling tanpa ekspos informasi sensitif | M8: Fix 1-4 |
-| Release build code obfuscation | M8: Fix 5 |
-| Restriksi FileProvider path | M8: Fix 6 |
+| Error handling tanpa ekspos informasi sensitif | M8: Fix 1-6 |
 
 ### Analisis Risiko (Requirement 2)
 
