@@ -49,8 +49,12 @@ class MainActivity : AppCompatActivity() {
     private fun handleDeepLink(intent: Intent?) {
         val uri = intent?.data ?: return
         if (uri.scheme != "nimons360" || uri.host != "family") return
-        val familyId = uri.lastPathSegment?.toIntOrNull() ?: return
-        val code = uri.getQueryParameter("code") ?: ""
+        val familyId = uri.lastPathSegment?.toIntOrNull()?.takeIf { it > 0 } ?: return
+        val code = uri.getQueryParameter("code")
+            ?.uppercase()
+            ?.filter { it.isLetterOrDigit() }
+            ?.take(6)
+            ?: ""
         appViewModel.handleDeepLink(familyId, code)
     }
 }

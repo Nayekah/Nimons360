@@ -159,11 +159,12 @@ class FamilyViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         val pendingCode = uiState.value.pendingDeepLinkJoinCode
+        val sanitized = pendingCode.uppercase().filter { it.isLetterOrDigit() }.take(6)
         _uiState.update {
             it.copy(
                 joinDialogVisible = true,
                 leaveDialogVisible = false,
-                joinFamilyCodeInput = pendingCode.ifBlank { "" },
+                joinFamilyCodeInput = sanitized.ifBlank { "" },
                 joinFamilyCodeError = null,
                 pendingDeepLinkJoinCode = "",
             )

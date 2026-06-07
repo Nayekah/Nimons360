@@ -847,7 +847,7 @@ private fun ImageView.loadProfileImage(rawUrl: String?) {
 private fun String.toAbsoluteImageUrl(): String {
     if (isBlank()) return ""
     return if (startsWith("https://")) {
-        this
+        if (startsWith("https://mad.labpro.hmif.dev")) this else ""
     } else if (startsWith("http://")) {
         ""
     } else {

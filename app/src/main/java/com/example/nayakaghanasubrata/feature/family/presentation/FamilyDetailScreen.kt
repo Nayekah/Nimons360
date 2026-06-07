@@ -145,7 +145,8 @@ fun FamilyDetailScreen(
             familyName = family.name,
             onShare = {
                 scope.launch(Dispatchers.Default) {
-                    val file = File(context.cacheDir, "nimons360_qr.png")
+                    val dir = File(context.cacheDir, "shared_qr").apply { mkdirs() }
+                    val file = File(dir, "nimons360_qr.png")
                     FileOutputStream(file).use { stream ->
                         bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
                     }
@@ -942,7 +943,7 @@ private fun ImageView.loadRemoteProfileImage(rawUrl: String) {
 private fun String.toAbsoluteImageUrl(): String {
     if (isBlank()) return ""
     return if (startsWith("https://")) {
-        this
+        if (startsWith("https://mad.labpro.hmif.dev")) this else ""
     } else if (startsWith("http://")) {
         ""
     } else {
