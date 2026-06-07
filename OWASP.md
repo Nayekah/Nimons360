@@ -25,7 +25,6 @@ Selain analisis, bagian ini juga menunjukkan implementasi yang benar-benar diker
 | Vulnerability | Section |
 |---------------|---------|
 | M4: Insufficient Input/Output Validation | M4 |
-| M6: Insecure IPC Mechanisms | M8 |
 | M8: Security Misconfiguration | M8 |
 | M9: Insecure Data Storage | M9 |
 
