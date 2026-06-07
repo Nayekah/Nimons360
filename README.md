@@ -185,14 +185,15 @@ Relevant implementation files:
 
 <div align="center">
 
-| NIM | Name | Feature |
-|:---:|:-----|:--------|
-| 13523069 | M. Fariz Rifqi Rizqulloh | Families, Home, MVVM structuring, OpenAPI, auth/session improvements |
-| 13523085 | Muhammad Jibril Ibrahim | Maps foundation, accessibility testing |
-| 13523090 | Nayaka Ghana Subrata | Real-time map & WebSocket, favorite locations, map UX enhancements |
-| 13523098 | Muhammad Adha Ridwan | Auth, profile, network monitoring, secure session management |
+| NIM | Name | Feature | Preparation Hours | Implementation Hours |
+|:---:|:-----|:--------|:-----------------:|:--------------------:|
+| 13523069 | M. Fariz Rifqi Rizqulloh | Families, Home, MVVM structuring, OpenAPI, auth/session improvements | 504 | 168 |
+| 13523085 | Muhammad Jibril Ibrahim | Maps foundation, accessibility testing | 504 | 168 |
+| 13523090 | Nayaka Ghana Subrata | Real-time map & WebSocket, favorite locations, map UX enhancements | 504 | 168 |
+| 13523098 | Muhammad Adha Ridwan | Auth, profile, network monitoring, secure session management | 504 | 168 |
 
 </div>
+
 ## Security Notes
 
 OWASP analysis and implemented mitigations are documented in [OWASP.md](./OWASP.md). The current implementation covers:
